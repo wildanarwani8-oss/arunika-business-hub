@@ -125,7 +125,7 @@ jobs:
           assert.equal(validateDate(""), false, "Tanggal kosong divalidasi terpisah");
           console.log("PASS: validasi format dan kalender tanggal teruji.");
           const start = html.indexOf("function cleanState(x){");
-          const end = html.indexOf("\\nfunction load()", start);
+          const end = html.indexOf("function load()", start);
           assert.ok(start >= 0 && end > start, "Fungsi migrasi cleanState tidak ditemukan");
           const cleanSource = html.slice(start, end);
           const cleanState = new Function("DOMAINS", "validOpportunityTitle", "validDate", cleanSource + "; return cleanState;")(
