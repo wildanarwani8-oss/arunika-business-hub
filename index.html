@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101b35"><title>ARUNIKA Business Hub</title>
+<style>
+:root{--navy:#101b35;--navy2:#1b2b4b;--gold:#e3b96e;--bg:#f3f5f9;--ink:#1b2740;--muted:#6b7890;--line:#e1e6ef;--green:#16845d;--red:#b34a4a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer}.shell{max-width:1100px;margin:auto;padding:18px}.hero{background:linear-gradient(120deg,var(--navy),#243b62);color:#fff;border-radius:18px;padding:22px;margin-bottom:16px}.hero h1{margin:0;color:var(--gold);font-size:25px}.hero p{margin:6px 0 0;color:#d5deee;font-size:13px}.tabs{display:flex;gap:8px;overflow:auto;padding:3px 0 12px}.tabs button,.btn{border:0;border-radius:11px;padding:11px 15px;background:#e5eaf2;color:var(--ink);white-space:nowrap}.tabs button.active,.btn.primary{background:var(--navy);color:white}.btn.gold{background:var(--gold);color:#30230e}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.card{background:#fff;border:1px solid var(--line);border-radius:15px;padding:16px;min-width:0}.metric{font-size:24px;font-weight:750;margin-top:5px}.muted{color:var(--muted);font-size:13px}.section{margin:14px 0}.section h2{font-size:18px;margin:0 0 10px}.domain{border-top:4px solid var(--gold)}.domain h3{font-size:15px;margin:0 0 6px}.row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}.stack{display:grid;gap:10px}.field{display:grid;gap:5px}.field label{font-size:13px;font-weight:650}.field input,.field select,.field textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px;background:#fff;color:var(--ink)}.field textarea{min-height:75px;resize:vertical}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.op{display:grid;gap:8px}.pill{display:inline-block;border-radius:30px;padding:3px 9px;background:#edf1f7;font-size:12px}.pill.ok{background:#e3f4ec;color:var(--green)}.pill.wait{background:#fff3dc;color:#8a5a12}.hidden{display:none}.notice{padding:12px;border-radius:10px;background:#eaf0fa;color:#304466;font-size:13px}.actions{display:flex;gap:7px;flex-wrap:wrap}.actions button{font-size:13px;padding:8px 10px}.history{border-bottom:1px solid var(--line);padding:9px 0;font-size:13px}footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
+@media(max-width:700px){.shell{padding:12px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hero{padding:18px}.hero h1{font-size:22px}.formgrid{grid-template-columns:1fr}.card{padding:13px}.metric{font-size:21px}}
+</style></head>
+<body><main class="shell">
+<header class="hero"><div class="row"><div><h1>Pusat Bisnis ARUNIKA</h1><p>Business Hub · Prototype mandiri · Data simulasi · Rp0</p></div><span class="pill ok">MODE DEMO</span></div></header>
+<nav class="tabs" aria-label="Navigasi"><button class="active" data-tab="ringkasan">Ringkasan</button><button data-tab="peluang">Peluang Bisnis</button><button data-tab="riwayat">Riwayat</button><button data-tab="data">Data & Cadangan</button></nav>
+<section id="ringkasan" class="view">
+<div class="grid" id="metrics"></div>
+<div class="section"><h2>Empat domain ARUNIKA</h2><div class="grid" id="domains"></div></div>
+<div class="section"><h2>Rekomendasi AINUN (simulasi)</h2><div class="card" id="recommendations"></div></div>
+</section>
+<section id="peluang" class="view hidden">
+<div class="card section"><h2>Tambah peluang bisnis</h2><form id="oppForm" class="stack"><div class="formgrid"><div class="field"><label for="title">Nama peluang</label><input id="title" required placeholder="Contoh: Paket konten UMKM"></div><div class="field"><label for="domain">Domain</label><select id="domain"><option>Creative Content Services</option><option>Digital Learning</option><option>Business Intelligence</option><option>Creator Commerce</option></select></div><div class="field"><label for="revenue">Estimasi pendapatan (Rp)</label><input id="revenue" type="number" min="0" value="1000000" required></div><div class="field"><label for="cost">Estimasi biaya (Rp)</label><input id="cost" type="number" min="0" value="250000" required></div></div><div class="field"><label for="note">Catatan peluang</label><textarea id="note" placeholder="Keterangan singkat (opsional)"></textarea></div><button class="btn primary" type="submit">Simpan peluang</button></form></div>
+<div class="section"><h2>Daftar peluang</h2><div id="opportunities" class="stack"></div></div>
+</section>
+<section id="riwayat" class="view hidden"><div class="card"><h2>Riwayat keputusan Founder</h2><div id="history"></div></div></section>
+<section id="data" class="view hidden"><div class="card stack"><h2>Data & cadangan</h2><p class="muted">Data demo disimpan di browser perangkat ini. Ekspor JSON untuk membuat cadangan sebelum pindah perangkat atau browser.</p><div class="actions"><button class="btn primary" id="export">Ekspor JSON</button><label class="btn" for="importFile">Impor JSON</label><input class="hidden" id="importFile" type="file" accept="application/json"><button class="btn" id="reset">Reset data demo</button></div><div id="dataStatus" class="notice">Penyimpanan lokal browser aktif bila browser mengizinkan.</div></div></section>
+<footer>ARUNIKA Business Hub v0.3.1 · Prototipe simulasi · Tidak terhubung ke AINUN CORE asli</footer>
+</main>
+<script>
+const DOMAINS=[
+{name:"Creative Content Services",desc:"Produksi konten kreatif untuk UMKM dan brand.",tip:"Mulai dari satu paket konten sederhana dengan ruang lingkup dan revisi yang jelas."},
+{name:"Digital Learning",desc:"Kelas, modul, dan program pembelajaran.",tip:"Uji satu kelas mini dengan materi ringkas dan target peserta yang terukur."},
+{name:"Business Intelligence",desc:"Laporan, insight, dan analisis bisnis.",tip:"Mulai dari satu laporan sederhana berbasis data contoh yang mudah dipahami."},
+{name:"Creator Commerce",desc:"Produk digital dan kanal penjualan kreator.",tip:"Validasi satu produk digital dan ukur minat sebelum memperluas katalog."}
+];
+const KEY="arunika-business-hub-v031";
+const seed={opps:[],history:[{at:new Date().toISOString(),text:"Business Hub demo siap digunakan."}]};
+let state=load();
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||structuredClone(seed)}catch(e){return JSON.parse(JSON.stringify(seed))}}
+function save(){localStorage.setItem(KEY,JSON.stringify(state));render()}
+function rupiah(n){return new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(Number(n)||0)}
+function log(text){state.history.unshift({at:new Date().toISOString(),text});state.history=state.history.slice(0,100)}
+function render(){
+ const total=state.opps.length,rev=state.opps.reduce((a,x)=>a+x.revenue,0),cost=state.opps.reduce((a,x)=>a+x.cost,0);
+ document.querySelector("#metrics").innerHTML=[["Total peluang",total],["Estimasi pendapatan",rupiah(rev)],["Estimasi biaya",rupiah(cost)],["Surplus estimasi",rupiah(rev-cost)]].map(x=>'<div class="card"><div class="muted">'+x[0]+'</div><div class="metric">'+x[1]+'</div></div>').join("");
+ document.querySelector("#domains").innerHTML=DOMAINS.map(d=>'<article class="card domain"><h3>'+d.name+'</h3><div class="muted">'+d.desc+'</div></article>').join("");
+ document.querySelector("#recommendations").innerHTML=DOMAINS.map(d=>'<p><b>'+d.name+':</b> '+d.tip+'</p>').join("");
+ document.querySelector("#opportunities").innerHTML=state.opps.length?state.opps.map(o=>'<article class="card op"><div class="row"><b>'+esc(o.title)+'</b><span class="pill '+(o.status==="Disetujui"?"ok":o.status==="Ditunda"?"wait":"")+'">'+o.status+'</span></div><div class="muted">'+o.domain+' · Pendapatan '+rupiah(o.revenue)+' · Biaya '+rupiah(o.cost)+' · Surplus '+rupiah(o.revenue-o.cost)+'</div>'+(o.note?'<div class="muted">'+esc(o.note)+'</div>':'')+(o.revision?'<div class="notice">Catatan revisi: '+esc(o.revision)+'</div>':'')+'<div class="actions"><button class="btn gold" onclick="decide(\''+o.id+'\',\'Disetujui\')">Setujui</button><button class="btn" onclick="revise(\''+o.id+'\')">Revisi</button><button class="btn" onclick="decide(\''+o.id+'\',\'Ditunda\')">Tunda</button></div></article>').join(""):'<div class="card muted">Belum ada peluang. Tambahkan peluang pertama untuk memulai.</div>';
+ document.querySelector("#history").innerHTML=state.history.map(h=>'<div class="history">'+new Date(h.at).toLocaleString("id-ID")+' · '+esc(h.text)+'</div>').join("");
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".view").forEach(x=>x.classList.toggle("hidden",x.id!==b.dataset.tab))}));
+document.querySelector("#oppForm").addEventListener("submit",e=>{e.preventDefault();const o={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),title:document.querySelector("#title").value.trim(),domain:document.querySelector("#domain").value,revenue:Number(document.querySelector("#revenue").value),cost:Number(document.querySelector("#cost").value),note:document.querySelector("#note").value.trim(),status:"Menunggu keputusan",revision:""};if(!o.title)return;state.opps.unshift(o);log("Peluang dibuat: "+o.title);e.target.reset();save();document.querySelector('[data-tab="peluang"]').click()});
+window.decide=(id,status)=>{const o=state.opps.find(x=>x.id===id);if(!o)return;o.status=status;log(status+": "+o.title);save()};
+window.revise=id=>{const o=state.opps.find(x=>x.id===id);if(!o)return;const n=prompt("Tuliskan catatan revisi untuk peluang ini:");if(n===null)return;if(!n.trim()){alert("Catatan revisi wajib diisi.");return}o.status="Perlu revisi";o.revision=n.trim();log("Revisi diminta: "+o.title);save()};
+document.querySelector("#export").onclick=()=>{const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="arunika-backup.json";a.click();URL.revokeObjectURL(a.href)};
+document.querySelector("#importFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const x=JSON.parse(await f.text());if(!Array.isArray(x.opps)||!Array.isArray(x.history))throw Error();state=x;save();document.querySelector("#dataStatus").textContent="Impor data berhasil."}catch(err){alert("File JSON tidak valid untuk ARUNIKA.")}e.target.value=""};
+document.querySelector("#reset").onclick=()=>{if(confirm("Hapus seluruh data demo yang tersimpan di browser ini?")){state=JSON.parse(JSON.stringify(seed));save();document.querySelector("#dataStatus").textContent="Data demo direset."}};
+render();
+</script></body></html>
