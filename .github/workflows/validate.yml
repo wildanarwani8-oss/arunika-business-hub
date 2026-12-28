@@ -75,7 +75,7 @@ jobs:
           html = source.read_text(encoding="utf-8")
           required = [
               'max="1000000000000"',
-              "const ids=new Set()",
+              "ids=new Set()",
               "ID duplikat",
               "function cleanState(x)",
           ]
