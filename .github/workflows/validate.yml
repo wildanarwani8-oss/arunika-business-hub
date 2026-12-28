@@ -75,9 +75,13 @@ jobs:
           html = source.read_text(encoding="utf-8")
           required = [
               'max="1000000000000"',
+              'maxlength="120"',
               "ids=new Set()",
               "ID duplikat",
               "function cleanState(x)",
+              "function validOpportunityTitle(value)",
+              "validOpportunityTitle(o.title)",
+              "validOpportunityTitle(t)",
           ]
           missing = [item for item in required if item not in html]
           if missing:
@@ -89,5 +93,19 @@ jobs:
           for script in /tmp/arunika-inline-*.js; do
             node --check "$script"
           done
+          
+          node <<'NODE'
+          const fs = require("node:fs");
+          const assert = require("node:assert/strict");
+          const html = fs.readFileSync("index.html", "utf8");
+          const match = html.match(/function validOpportunityTitle\\(value\\)\\{[^}]*\\}/);
+          assert.ok(match, "Fungsi validasi nama peluang tidak ditemukan");
+          const validate = new Function(match[0] + "; return validOpportunityTitle;")();
+          assert.equal(validate("A".repeat(119)), true, "119 karakter harus lolos");
+          assert.equal(validate("A".repeat(120)), true, "120 karakter harus lolos");
+          assert.equal(validate("A".repeat(121)), false, "121 karakter harus ditolak");
+          assert.equal(validate("   "), false, "Nama kosong harus ditolak");
+          console.log("PASS: batas nama peluang 119/120/121 karakter dan input kosong teruji.");
+          NODE
           
           echo "PASS: seluruh inline JavaScript lolos pemeriksaan sintaks."
