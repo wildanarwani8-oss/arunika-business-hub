@@ -36,7 +36,7 @@ const KEY="arunika-business-hub-v031"; // Key dipertahankan agar data lama tetap
 const seed={opps:[],history:[{at:new Date().toISOString(),text:"Business Hub demo siap digunakan."}]};
 let state=load();
 function validOpportunityTitle(value){const title=String(value||"").trim();return title.length>0&&title.length<=120}
-function validDate(value){if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;const d=new Date(value+"T00:00:00");return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===value}
+function validDate(value){if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;const [y,m,d]=value.split("-").map(Number),date=new Date(Date.UTC(y,m-1,d));return date.getUTCFullYear()===y&&date.getUTCMonth()===m-1&&date.getUTCDate()===d}
 function localDate(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")}
 function deadlineLabel(o){if(!o.dueDate)return "Tanpa Target";if(o.status!=="Disetujui"&&o.dueDate<localDate())return "Terlambat";if(o.dueDate===localDate())return "Hari Ini";return "Mendatang"}
 function priorityLabel(p){return ({high:"Tinggi",medium:"Sedang",low:"Rendah"})[p]||"Sedang"}
