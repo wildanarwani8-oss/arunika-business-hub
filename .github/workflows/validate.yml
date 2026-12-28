@@ -82,6 +82,16 @@ jobs:
               "function validOpportunityTitle(value)",
               "validOpportunityTitle(o.title)",
               "validOpportunityTitle(t)",
+              'id="priority"',
+              'id="dueDate"',
+              'id="editPriority"',
+              'id="editDueDate"',
+              "function validDate(value)",
+              "deadlineLabel(o)",
+              "pipelineMetrics",
+              'value="high"',
+              'value="medium"',
+              'value="low"',
           ]
           missing = [item for item in required if item not in html]
           if missing:
@@ -106,6 +116,29 @@ jobs:
           assert.equal(validate("A".repeat(121)), false, "121 karakter harus ditolak");
           assert.equal(validate("   "), false, "Nama kosong harus ditolak");
           console.log("PASS: batas nama peluang 119/120/121 karakter dan input kosong teruji.");
+          const dateMatch = html.split(String.fromCharCode(10)).find(line => line.startsWith("function validDate(value)"));
+          assert.ok(dateMatch, "Fungsi validasi tanggal tidak ditemukan");
+          const validateDate = new Function(dateMatch + "; return validDate;")();
+          assert.equal(validateDate("2026-12-28"), true, "Tanggal valid harus lolos");
+          assert.equal(validateDate("2026-02-29"), false, "Tanggal kalender tidak valid harus ditolak");
+          assert.equal(validateDate("28-12-2026"), false, "Format tanggal salah harus ditolak");
+          assert.equal(validateDate(""), false, "Tanggal kosong divalidasi terpisah");
+          console.log("PASS: validasi format dan kalender tanggal teruji.");
+          const start = html.indexOf("function cleanState(x){");
+          const end = html.indexOf("function load()", start);
+          assert.ok(start >= 0 && end > start, "Fungsi migrasi cleanState tidak ditemukan");
+          const cleanSource = html.slice(start, end);
+          const cleanState = new Function("DOMAINS", "validOpportunityTitle", "validDate", cleanSource + "; return cleanState;")(
+            [{name:"Creative Content Services"},{name:"Digital Learning"},{name:"Business Intelligence"},{name:"Creator Commerce"}],
+            validate,
+            validateDate
+          );
+          const legacy = cleanState({opps:[{id:"legacy-1",title:"Data v0.5.1",domain:"Digital Learning",revenue:100,cost:20}],history:[{at:"2026-12-28T00:00:00.000Z",text:"Riwayat lama"}]});
+          assert.equal(legacy.opps[0].priority,"medium","Data lama harus bermigrasi ke prioritas Sedang");
+          assert.equal(legacy.opps[0].dueDate,"","Data lama harus tanpa target tanggal");
+          assert.throws(()=>cleanState({opps:[{id:"bad-date",title:"Tanggal salah",domain:"Digital Learning",revenue:100,cost:20,priority:"high",dueDate:"2026-02-29"}],history:[]}),/Prioritas atau target tanggal tidak valid/);
+          assert.throws(()=>cleanState({opps:[{id:"bad-priority",title:"Prioritas salah",domain:"Digital Learning",revenue:100,cost:20,priority:"urgent",dueDate:""}],history:[]}),/Prioritas atau target tanggal tidak valid/);
+          console.log("PASS: migrasi data v0.5.1 dan penolakan prioritas/tanggal tidak valid teruji.");
           NODE
           
           echo "PASS: seluruh inline JavaScript lolos pemeriksaan sintaks."

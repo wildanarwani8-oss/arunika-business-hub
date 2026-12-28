@@ -4,7 +4,9 @@ Standalone, mobile-first Indonesian prototype for ARUNIKA.
 
 ## Scope
 - Four simulated business domains: Creative Content Services, Digital Learning, Business Intelligence, and Creator Commerce.
-- Opportunity capture and Founder decisions (approve, request revision with required note, defer).
+- Opportunity capture with priority (high/medium/low), optional target dates, overdue indicators, and priority/deadline sorting.
+- Opportunity dashboard summary by priority and overdue count.
+- Founder decisions (approve, request revision with required note, defer).
 - Revenue, cost, and estimated surplus.
 - Activity history, browser-local persistence, JSON export/import, and demo reset.
 
