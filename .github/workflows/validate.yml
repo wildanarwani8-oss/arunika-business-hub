@@ -118,7 +118,7 @@ jobs:
           console.log("PASS: batas nama peluang 119/120/121 karakter dan input kosong teruji.");
           const dateMatch = html.split(String.fromCharCode(10)).find(line => line.startsWith("function validDate(value)"));
           assert.ok(dateMatch, "Fungsi validasi tanggal tidak ditemukan");
-          const validateDate = new Function(dateMatch[0] + "; return validDate;")();
+          const validateDate = new Function(dateMatch + "; return validDate;")();
           assert.equal(validateDate("2026-12-28"), true, "Tanggal valid harus lolos");
           assert.equal(validateDate("2026-02-29"), false, "Tanggal kalender tidak valid harus ditolak");
           assert.equal(validateDate("28-12-2026"), false, "Format tanggal salah harus ditolak");
