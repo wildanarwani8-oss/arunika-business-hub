@@ -98,7 +98,7 @@ jobs:
           const fs = require("node:fs");
           const assert = require("node:assert/strict");
           const html = fs.readFileSync("index.html", "utf8");
-          const match = html.match(/function validOpportunityTitle\\(value\\)\\{[^}]*\\}/);
+          const match = html.match(/function validOpportunityTitle\(value\)\{[^}]*\}/);
           assert.ok(match, "Fungsi validasi nama peluang tidak ditemukan");
           const validate = new Function(match[0] + "; return validOpportunityTitle;")();
           assert.equal(validate("A".repeat(119)), true, "119 karakter harus lolos");
