@@ -1,0 +1,93 @@
+name: Validate ARUNIKA Business Hub
+
+on:
+  pull_request:
+    branches: ["main"]
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arunika-validation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Static validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check HTML and inline JavaScript
+        shell: bash
+        run: |
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          
+          source = Path("index.html")
+          if not source.is_file():
+              raise SystemExit("FAIL: index.html tidak ditemukan")
+          
+          class InlineScripts(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.in_script = False
+                  self.external = False
+                  self.current = []
+                  self.scripts = []
+          
+              def handle_starttag(self, tag, attrs):
+                  if tag.lower() == "script":
+                      attrs = dict(attrs)
+                      self.in_script = True
+                      self.external = bool(attrs.get("src"))
+                      self.current = []
+          
+              def handle_data(self, data):
+                  if self.in_script and not self.external:
+                      self.current.append(data)
+          
+              def handle_endtag(self, tag):
+                  if tag.lower() == "script" and self.in_script:
+                      if not self.external:
+                          self.scripts.append("".join(self.current))
+                      self.in_script = False
+                      self.external = False
+                      self.current = []
+          
+          parser = InlineScripts()
+          parser.feed(source.read_text(encoding="utf-8"))
+          if not parser.scripts:
+              raise SystemExit("FAIL: tidak ada inline JavaScript untuk diperiksa")
+          
+          for index, script in enumerate(parser.scripts, start=1):
+              Path(f"/tmp/arunika-inline-{index}.js").write_text(script, encoding="utf-8")
+          
+          html = source.read_text(encoding="utf-8")
+          required = [
+              'max="1000000000000"',
+              "ids=new Set()",
+              "ID duplikat",
+              "function cleanState(x)",
+          ]
+          missing = [item for item in required if item not in html]
+          if missing:
+              raise SystemExit("FAIL: pemeriksaan fitur wajib gagal: " + ", ".join(missing))
+          
+          print(f"PASS: index.html ditemukan; {len(parser.scripts)} inline script; pemeriksaan batas nominal dan ID ditemukan.")
+          PY
+          
+          for script in /tmp/arunika-inline-*.js; do
+            node --check "$script"
+          done
+          
+          echo "PASS: seluruh inline JavaScript lolos pemeriksaan sintaks."
