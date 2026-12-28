@@ -82,6 +82,16 @@ jobs:
               "function validOpportunityTitle(value)",
               "validOpportunityTitle(o.title)",
               "validOpportunityTitle(t)",
+              'id="priority"',
+              'id="dueDate"',
+              'id="editPriority"',
+              'id="editDueDate"',
+              "function validDate(value)",
+              "deadlineLabel(o)",
+              "pipelineMetrics",
+              'value="high"',
+              'value="medium"',
+              'value="low"',
           ]
           missing = [item for item in required if item not in html]
           if missing:
@@ -106,6 +116,14 @@ jobs:
           assert.equal(validate("A".repeat(121)), false, "121 karakter harus ditolak");
           assert.equal(validate("   "), false, "Nama kosong harus ditolak");
           console.log("PASS: batas nama peluang 119/120/121 karakter dan input kosong teruji.");
+          const dateMatch = html.match(/function validDate\(value\)\{[^}]*\}/);
+          assert.ok(dateMatch, "Fungsi validasi tanggal tidak ditemukan");
+          const validateDate = new Function(dateMatch[0] + "; return validDate;")();
+          assert.equal(validateDate("2026-12-28"), true, "Tanggal valid harus lolos");
+          assert.equal(validateDate("2026-02-29"), false, "Tanggal kalender tidak valid harus ditolak");
+          assert.equal(validateDate("28-12-2026"), false, "Format tanggal salah harus ditolak");
+          assert.equal(validateDate(""), false, "Tanggal kosong divalidasi terpisah");
+          console.log("PASS: validasi format dan kalender tanggal teruji.");
           NODE
           
           echo "PASS: seluruh inline JavaScript lolos pemeriksaan sintaks."
