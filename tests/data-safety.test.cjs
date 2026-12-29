@@ -22,8 +22,8 @@ function app(initial, options={}) {
   const data = new Map();
   if (initial !== undefined) data.set(KEY, typeof initial === "string" ? initial : JSON.stringify(initial));
   const storage = {
-    getItem(k) { if(options.failGet) throw Error("get blocked"); return data.has(k) ? data.get(k) : null; },
-    setItem(k,v) { if(options.failSet===k || options.failSet==="*" ) throw Error("quota"); data.set(k,String(v)); },
+    getItem(k) { if(options.failGet) throw Error("get blocked"); if(k===KEY&&options.mismatchReadBack&&options.primaryWritten)return "read-back-mismatch"; return data.has(k) ? data.get(k) : null; },
+    setItem(k,v) { if(options.failSet===k || options.failSet==="*" ) throw Error("quota"); data.set(k,String(v)); if(k===KEY)options.primaryWritten=true; },
     removeItem(k) { data.delete(k); }
   };
   const context = {DOMAINS,localStorage:storage,JSON,Date,Number,String,Array,Object,Set,Error,Math,RegExp,console,render(){},document:{querySelector(){return {textContent:"",classList:{toggle(){}}};},querySelectorAll(){return [];} }};
@@ -268,4 +268,39 @@ test("T32 cross-domain comparison table is wired into dashboard rendering",()=>{
   assert.match(html,/function renderCrossDomainDashboard\(\)/);
   assert.match(html,/renderStatusDashboard\(\);renderFounderCenter\(\);renderCrossDomainDashboard\(\);/);
   assert.match(html,/Aktif = menunggu keputusan \+ perlu revisi/);
+});
+
+
+test("T36 save without backup option does not create a second recovery backup",()=>{
+  const a=app(valid);
+  a.api.state={opps:[],history:[]};
+  assert.equal(a.api.save({backup:false}),true);
+  assert.equal(a.api.getRaw(RECOVERY_KEY),null);
+  assert.deepEqual(JSON.parse(a.api.getRaw(KEY)),{opps:[],history:[]});
+});
+
+test("T37 failed read-back rolls the primary key back to the prior valid bytes",()=>{
+  const a=app(valid,{mismatchReadBack:true});
+  const original=JSON.stringify(valid);
+  a.api.state={opps:[],history:[]};
+  assert.equal(a.api.save({backup:false}),false);
+  assert.equal(a.data.get(KEY),original);
+  assert.equal(a.api.state.opps[0].id,"one");
+});
+
+test("T38 backup failure leaves the prior primary data untouched",()=>{
+  const a=app(valid,{failSet:RECOVERY_KEY});
+  const original=JSON.stringify(valid);
+  a.api.state={opps:[],history:[]};
+  assert.equal(a.api.save(),false);
+  assert.equal(a.data.get(KEY),original);
+  assert.equal(a.api.state.opps[0].id,"one");
+});
+
+test("T39 import flow creates one backup and skips the duplicate save backup",()=>{
+  const handler=html.slice(html.indexOf('document.querySelector("#importFile").onchange='),html.indexOf('document.querySelector("#reset").onclick='));
+  assert.match(handler,/createRecoveryBackup\(\);state=candidate;if\(!save\(\{backup:false\}\)\)/);
+  assert.equal((handler.match(/createRecoveryBackup\(\)/g)||[]).length,1);
+  assert.match(handler,/File melebihi 2 MB/);
+  assert.match(handler,/cleanState\(JSON\.parse/);
 });
