@@ -52,13 +52,13 @@ test("T16 data corrupt dikarantina tanpa menimpa raw atau last good backup",()=>
 test("T17 legacy history {at,text} remains readable without schema loss",()=>{
   const a=app(valid);
   const migrated=a.api.cleanState({opps:[],history:[{at:"2026-12-28T00:00:00.000Z",text:"Riwayat lama"}]});
-  assert.deepEqual(migrated.history,[{at:"2026-12-28T00:00:00.000Z",text:"Riwayat lama"}]);
+  assert.equal(JSON.stringify(migrated.history),JSON.stringify([{at:"2026-12-28T00:00:00.000Z",text:"Riwayat lama"}]));
 });
 test("T18 structured decision history preserves opportunity snapshot and note",()=>{
   const a=app(valid);
   const item={at:"2026-12-29T00:00:00.000Z",text:"Diminta revisi: Paket konten",opportunityId:"opp-1",opportunityTitle:"Paket konten",action:"revise",note:"Perjelas target peserta"};
   const migrated=a.api.cleanState({opps:[],history:[item]});
-  assert.deepEqual(migrated.history,[item]);
+  assert.equal(JSON.stringify(migrated.history),JSON.stringify([item]));
 });
 test("T19 unknown structured history action is rejected",()=>{
   const a=app(valid);
