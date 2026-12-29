@@ -67,8 +67,13 @@ function createRecoveryBackup(){
  try{
   const raw=localStorage.getItem(KEY);
   if(raw===null){const snapshot=JSON.stringify(lastGoodState||seed);localStorage.setItem(RECOVERY_KEY,snapshot);if(localStorage.getItem(RECOVERY_KEY)!==snapshot)throw Error("Verifikasi backup kosong gagal");return true}
-  try{const valid=cleanState(JSON.parse(raw));const snapshot=JSON.stringify(valid);localStorage.setItem(RECOVERY_KEY,snapshot);if(localStorage.getItem(RECOVERY_KEY)!==snapshot)throw Error("Verifikasi backup gagal");return true}
+  let valid;
+  try{valid=cleanState(JSON.parse(raw))}
   catch(validationError){localStorage.setItem(CORRUPT_RAW_KEY,raw);if(localStorage.getItem(CORRUPT_RAW_KEY)!==raw)throw Error("Karantina data rusak gagal");return true}
+  const snapshot=JSON.stringify(valid);
+  localStorage.setItem(RECOVERY_KEY,snapshot);
+  if(localStorage.getItem(RECOVERY_KEY)!==snapshot)throw Error("Verifikasi backup gagal");
+  return true;
  }catch(e){throw Error("Backup pemulihan gagal: "+(e.message||"penyimpanan tidak tersedia"))}
 }
 function save(){
