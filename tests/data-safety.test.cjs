@@ -26,7 +26,7 @@ function app(initial, options={}) {
     setItem(k,v) { if(options.failSet===k || options.failSet==="*" ) throw Error("quota"); data.set(k,String(v)); },
     removeItem(k) { data.delete(k); }
   };
-  const context = {DOMAINS,localStorage:storage,JSON,Date,Number,String,Array,Object,Set,Error,Math,RegExp,console,render(){},document:{querySelector(){return {textContent:"",classList:{toggle(){}}};}}};
+  const context = {DOMAINS,localStorage:storage,JSON,Date,Number,String,Array,Object,Set,Error,Math,RegExp,console,render(){},document:{querySelector(){return {textContent:"",classList:{toggle(){}}};},querySelectorAll(){return [];} }};
   vm.createContext(context);
   vm.runInContext(core + '\n;globalThis.api={loadResult,get state(){return state},set state(v){state=v},get safeMode(){return safeMode},get lastGoodState(){return lastGoodState},cleanState,createRecoveryBackup,save,getKeys(){return {KEY,RECOVERY_KEY,CORRUPT_RAW_KEY}},getRaw(k){return localStorage.getItem(k)}};', context);
   return {api:context.api,data};
