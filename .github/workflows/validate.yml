@@ -92,6 +92,13 @@ jobs:
               'value="high"',
               'value="medium"',
               'value="low"',
+              'id="safeModeNotice"',
+              'id="exportRaw"',
+              "RECOVERY_KEY",
+              "CORRUPT_RAW_KEY",
+              "function createRecoveryBackup()",
+              "function applySafeModeUI()",
+              'mode:"UNAVAILABLE"',
           ]
           missing = [item for item in required if item not in html]
           if missing:
@@ -133,7 +140,7 @@ jobs:
             validate,
             validateDate
           );
-          const legacy = cleanState({opps:[{id:"legacy-1",title:"Data v0.5.1",domain:"Digital Learning",revenue:100,cost:20}],history:[{at:"2026-12-28T00:00:00.000Z",text:"Riwayat lama"}]});
+          const legacy = cleanState({opps:[{id:"legacy-1",title:"Data v0.5.1",domain:"Digital Learning",revenue:100,cost:20,status:"Menunggu keputusan"}],history:[{at:"2026-12-28T00:00:00.000Z",text:"Riwayat lama"}]});
           assert.equal(legacy.opps[0].priority,"medium","Data lama harus bermigrasi ke prioritas Sedang");
           assert.equal(legacy.opps[0].dueDate,"","Data lama harus tanpa target tanggal");
           assert.throws(()=>cleanState({opps:[{id:"bad-date",title:"Tanggal salah",domain:"Digital Learning",revenue:100,cost:20,priority:"high",dueDate:"2026-02-29"}],history:[]}),/Prioritas atau target tanggal tidak valid/);
@@ -142,3 +149,6 @@ jobs:
           NODE
           
           echo "PASS: seluruh inline JavaScript lolos pemeriksaan sintaks."
+
+      - name: Run Data Safety regression tests
+        run: node --test tests/data-safety.test.cjs
