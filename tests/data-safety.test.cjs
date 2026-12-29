@@ -48,3 +48,82 @@ test("T13 write gagal mempertahankan data valid sebelumnya",()=>{const a=app(val
 test("T14 status tidak dikenal ditolak",()=>{const a=app();assert.throws(()=>a.api.cleanState({opps:[{...valid.opps[0],status:"Status Aneh"}],history:[]}),/Status peluang/)});
 test("T15 recovery backup tersedia dan dapat dipulihkan",()=>{const a=app(valid);a.api.createRecoveryBackup();const backup=a.api.getRaw(RECOVERY_KEY);a.data.set(KEY,"broken");a.data.set(KEY,backup);const restored=app(a.data.get(KEY));assert.equal(restored.api.loadResult.mode,"VALID");assert.equal(restored.api.state.opps[0].id,"one")});
 test("T16 data corrupt dikarantina tanpa menimpa raw atau last good backup",()=>{const a=app("{broken");a.data.set(RECOVERY_KEY,JSON.stringify(valid));assert.equal(a.api.createRecoveryBackup(),true);assert.equal(a.api.getRaw(KEY),"{broken");assert.equal(a.api.getRaw(CORRUPT_RAW_KEY),"{broken");assert.deepEqual(JSON.parse(a.api.getRaw(RECOVERY_KEY)),valid)});
+
+test("T17 legacy history {at,text} remains readable without schema loss",()=>{
+  const a=app(valid);
+  const migrated=a.api.cleanState({opps:[],history:[{at:"2026-12-28T00:00:00.000Z",text:"Riwayat lama"}]});
+  assert.equal(JSON.stringify(migrated.history),JSON.stringify([{at:"2026-12-28T00:00:00.000Z",text:"Riwayat lama"}]));
+});
+test("T18 structured decision history preserves opportunity snapshot and note",()=>{
+  const a=app(valid);
+  const item={at:"2026-12-29T00:00:00.000Z",text:"Diminta revisi: Paket konten",opportunityId:"opp-1",opportunityTitle:"Paket konten",action:"revise",note:"Perjelas target peserta"};
+  const migrated=a.api.cleanState({opps:[],history:[item]});
+  assert.equal(JSON.stringify(migrated.history),JSON.stringify([item]));
+});
+test("T19 unknown structured history action is rejected",()=>{
+  const a=app(valid);
+  assert.throws(()=>a.api.cleanState({opps:[],history:[{at:"2026-12-29T00:00:00.000Z",text:"Aksi",action:"delete"}]}),/Aksi riwayat/);
+});
+test("T20 v0.8 dashboard and Founder Decision Center surfaces exist",()=>{
+  assert.match(html,/id="statusMetrics"/);
+  assert.match(html,/id="followUps"/);
+  assert.match(html,/id="keputusan"/);
+  assert.match(html,/id="founderPending"/);
+  assert.match(html,/id="founderRevisions"/);
+  assert.match(html,/data-filter-status/);
+  assert.match(html,/data-founder-action/);
+});
+
+test("T21 Safe Mode disables Founder Decision actions",()=>{
+  assert.ok(html.includes('#keputusan button[data-founder-action]'));
+});
+
+
+test("T22 Safe Mode remains active after each re-render",()=>{
+  const safeStart=html.indexOf("function applySafeModeUI(){");
+  const safeEnd=html.indexOf("function rupiah(",safeStart);
+  assert.ok(safeStart>=0&&safeEnd>safeStart,"actual Safe Mode UI function must exist");
+  const safeSource=html.slice(safeStart,safeEnd);
+  const formControls=[{disabled:false},{disabled:false}];
+  let actionControls=[];
+  const banner={textContent:"",classList:{toggle(){}}};
+  const rawButton={classList:{toggle(){}}};
+  const exportButton={disabled:false};
+  const context={
+    safeMode:true,safeReason:"Storage unavailable",rawStoredData:null,
+    document:{
+      querySelector(selector){return selector==="#safeModeNotice"?banner:selector==="#exportRaw"?rawButton:selector==="#export"?exportButton:null},
+      querySelectorAll(selector){return selector.startsWith("#oppForm")||selector.startsWith("#editForm")||selector==="#reset"?formControls:actionControls}
+    },
+    render(){actionControls=[{dataset:{action:"approve"},disabled:false},{dataset:{founderAction:"approve"},disabled:false}]},
+    originalDomainCards(){},
+    applySafeModeUI:null
+  };
+  vm.createContext(context);
+  vm.runInContext(safeSource+";globalThis.applySafeModeUI=applySafeModeUI;",context);
+  const wrapper=html.match(/const oldRenderDomains=render;render=function\(\)\{oldRenderDomains\(\);originalDomainCards\(\);applySafeModeUI\(\)\};/);
+  assert.ok(wrapper,"render wrapper must reapply Safe Mode after recreating controls");
+  vm.runInContext("const oldRenderDomains=render;render=function(){oldRenderDomains();originalDomainCards();applySafeModeUI()};render()",context);
+  assert.equal(actionControls.length,2);
+  assert.ok(actionControls.every(control=>control.disabled),"newly rendered opportunity and Founder actions must be disabled");
+  assert.ok(formControls.every(control=>control.disabled),"normal form controls must remain disabled");
+  assert.equal(exportButton.disabled,true);
+});
+
+test("T23 status navigation clears old search and domain filters",()=>{
+  const match=html.match(/function openStatusFilter\(status\)\{[^}]*\}/);
+  assert.ok(match,"status navigation helper must exist");
+  const fields={"#searchOpp":{value:"kata lama"},"#filterDomain":{value:"Digital Learning"},"#filterStatus":{value:""}};
+  let tabOpened=0,rendered=0;
+  const context={
+    document:{querySelector(selector){if(selector==='[data-tab="peluang"]')return {click(){tabOpened++}};return fields[selector]}},
+    render(){rendered++}
+  };
+  vm.createContext(context);
+  vm.runInContext(match[0]+";openStatusFilter('Perlu revisi')",context);
+  assert.equal(fields["#searchOpp"].value,"");
+  assert.equal(fields["#filterDomain"].value,"");
+  assert.equal(fields["#filterStatus"].value,"Perlu revisi");
+  assert.equal(tabOpened,1);
+  assert.equal(rendered,1);
+});
