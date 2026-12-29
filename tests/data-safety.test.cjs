@@ -22,7 +22,7 @@ function app(initial, options={}) {
   const data = new Map();
   if (initial !== undefined) data.set(KEY, typeof initial === "string" ? initial : JSON.stringify(initial));
   const storage = {
-    getItem(k) { if(options.failGet) throw Error("get blocked"); if(k===KEY&&options.mismatchReadBack&&options.primaryWritten)return "read-back-mismatch"; return data.has(k) ? data.get(k) : null; },
+    getItem(k) { if(options.failGet) throw Error("get blocked"); if(k===KEY&&options.mismatchReadBack&&options.primaryWritten&&!options.mismatchConsumed){options.mismatchConsumed=true;return "read-back-mismatch"} return data.has(k) ? data.get(k) : null; },
     setItem(k,v) { if(options.failSet===k || options.failSet==="*" ) throw Error("quota"); data.set(k,String(v)); if(k===KEY)options.primaryWritten=true; },
     removeItem(k) { data.delete(k); }
   };
