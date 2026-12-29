@@ -23,7 +23,7 @@ function app(initial, options={}) {
   if (initial !== undefined) data.set(KEY, typeof initial === "string" ? initial : JSON.stringify(initial));
   const storage = {
     getItem(k) { if(options.failGet) throw Error("get blocked"); if(k===KEY&&options.mismatchReadBack&&options.primaryWritten&&!options.mismatchConsumed){options.mismatchConsumed=true;return "read-back-mismatch"} return data.has(k) ? data.get(k) : null; },
-    setItem(k,v) { if(options.failSet===k || options.failSet==="*" ) throw Error("quota"); data.set(k,String(v)); if(k===KEY)options.primaryWritten=true; },
+    setItem(k,v) { if(options.failSet===k || options.failSet==="*" || (k===KEY&&options.failRollback&&options.primaryWritten)) throw Error("quota"); data.set(k,String(v)); if(k===KEY)options.primaryWritten=true; },
     removeItem(k) { data.delete(k); }
   };
   const context = {DOMAINS,localStorage:storage,JSON,Date,Number,String,Array,Object,Set,Error,Math,RegExp,console,render(){},document:{querySelector(){return {textContent:"",classList:{toggle(){}}};},querySelectorAll(){return [];} }};
@@ -303,4 +303,33 @@ test("T39 import flow creates one backup and skips the duplicate save backup",()
   assert.equal((handler.match(/createRecoveryBackup\(\)/g)||[]).length,1);
   assert.match(handler,/File melebihi 2 MB/);
   assert.match(handler,/cleanState\(JSON\.parse/);
+});
+
+test("T40 reset creates exactly one recovery backup before saving",()=>{
+  const handler=html.slice(html.indexOf('document.querySelector("#reset").onclick='),html.indexOf('/* v0.5.0'));
+  assert.match(handler,/createRecoveryBackup\(\);const previous=lastGoodState\?cloneState\(lastGoodState\):null;state=cloneState\(seed\);if\(!save\(\{backup:false\}\)\)/);
+  assert.equal((handler.match(/createRecoveryBackup\(\)/g)||[]).length,1);
+});
+
+test("T41 failed rollback is surfaced without claiming storage was restored",()=>{
+  const a=app(valid,{mismatchReadBack:true,failRollback:true});
+  const original=JSON.stringify(valid);
+  a.api.state={opps:[],history:[]};
+  assert.equal(a.api.save({backup:false}),false);
+  assert.equal(a.api.state.opps[0].id,"one");
+  assert.notEqual(a.data.get(KEY),original,"failed rollback must not be reported as restored bytes");
+  assert.match(html,/Rollback penyimpanan juga gagal:/);
+  assert.match(html,/Jangan tutup halaman sebelum mengekspor data yang masih tersedia/);
+});
+
+test("T42 import handler validates and backs up before replacing state, then saves without a second backup",()=>{
+  const start=html.indexOf('document.querySelector("#importFile").onchange=');
+  const end=html.indexOf('document.querySelector("#reset").onclick=',start);
+  const handler=html.slice(start,end);
+  assert.ok(start>=0&&end>start,"import handler must exist");
+  assert.ok(handler.indexOf("cleanState(JSON.parse")<handler.indexOf("createRecoveryBackup()"),"file validation must precede backup");
+  assert.ok(handler.indexOf("createRecoveryBackup()")<handler.indexOf("state=candidate"),"backup must precede state replacement");
+  assert.match(handler,/save\(\{backup:false\}\)/);
+  assert.equal((handler.match(/createRecoveryBackup\(\)/g)||[]).length,1);
+  assert.match(handler,/if\(!save\(\{backup:false\}\)\)\{if\(previous\)state=previous/);
 });
