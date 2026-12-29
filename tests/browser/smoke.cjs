@@ -42,7 +42,14 @@ const assert = require("node:assert/strict");
     await page.locator('[data-tab="ringkasan"]').click();
     await page.getByRole("heading", { name: "Opportunity Pipeline" }).waitFor();
     assert.equal(await page.locator("#opportunities").count(), 1);
-    console.log("PASS: aplikasi terbuka pada viewport mobile, peluang dapat dibuat, tersimpan setelah reload, dan navigasi ringkasan berfungsi.");
+    await page.locator('[data-tab="keputusan"]').click();
+    await page.locator('#keputusan [data-founder-action="approve"]').click();
+    await page.locator('[data-tab="ringkasan"]').click();
+    await page.locator('#followUps [data-followup-action="start"]').click();
+    await page.locator('#followUps [data-followup-action="complete"]').click();
+    await page.locator("#recommendations").getByText("Tidak ada peluang aktif yang perlu direkomendasikan saat ini.").waitFor();
+    assert.equal(await page.locator("#recommendations").getByText("Uji Browser Otomatis", { exact: true }).count(), 0);
+    console.log("PASS: aplikasi mobile, persistensi, navigasi, dan siklus peluang hingga selesai; pekerjaan selesai tidak muncul sebagai rekomendasi aktif.");
     await context.close();
   } finally {
     if (browser) await browser.close();
