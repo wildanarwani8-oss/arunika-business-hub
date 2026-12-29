@@ -28,7 +28,7 @@ function app(initial, options={}) {
   };
   const context = {DOMAINS,localStorage:storage,JSON,Date,Number,String,Array,Object,Set,Error,Math,RegExp,console,render(){},document:{querySelector(){return {textContent:"",classList:{toggle(){}}};},querySelectorAll(){return [];} }};
   vm.createContext(context);
-  vm.runInContext(core + '\n;globalThis.api={loadResult,get state(){return state},set state(v){state=v},get safeMode(){return safeMode},get lastGoodState(){return lastGoodState},cleanState,createRecoveryBackup,save,getKeys(){return {KEY,RECOVERY_KEY,CORRUPT_RAW_KEY}},getRaw(k){return localStorage.getItem(k)}};', context);
+  vm.runInContext(core + '\n;globalThis.api={loadResult,get state(){return state},set state(v){state=v},get safeMode(){return safeMode},get lastGoodState(){return lastGoodState},cleanState,createRecoveryBackup,save,getDomainMetrics,getKeys(){return {KEY,RECOVERY_KEY,CORRUPT_RAW_KEY}},getRaw(k){return localStorage.getItem(k)}};', context);
   return {api:context.api,data};
 }
 
@@ -145,4 +145,35 @@ test("T24 approved and deferred opportunity cards do not show pending decision a
   assert.equal(deferred,"");
   assert.match(pending,/Setujui/);
   assert.match(revision,/Revisi/);
+});
+
+ 
+test("T25 domain metrics separate status counts and approved surplus",()=>{
+  const a=app(valid);
+  const items=[
+    {domain:"Digital Learning",status:"Menunggu keputusan",revenue:100,cost:20},
+    {domain:"Digital Learning",status:"Disetujui",revenue:200,cost:50},
+    {domain:"Digital Learning",status:"Perlu revisi",revenue:300,cost:100},
+    {domain:"Digital Learning",status:"Ditunda",revenue:400,cost:150},
+    {domain:"Creator Commerce",status:"Disetujui",revenue:999,cost:1}
+  ];
+  const m=a.api.getDomainMetrics("Digital Learning",items);
+  assert.deepEqual(JSON.parse(JSON.stringify(m)),{total:4,pending:1,approved:1,revision:1,deferred:1,revenue:1000,cost:320,surplus:680,approvedSurplus:150});
+});
+
+test("T26 domain dashboard navigation clears search and status filters",()=>{
+  const start=html.indexOf("function openDomainFilter(domain){");
+  const end=html.indexOf("}",start)+1;
+  assert.ok(start>=0&&end>start,"domain navigation helper must exist");
+  const source=html.slice(start,end);
+  const fields={"#searchOpp":{value:"kata lama"},"#filterDomain":{value:""},"#filterStatus":{value:"Ditunda"}};
+  let tabOpened=0,rendered=0;
+  const context={document:{querySelector(selector){if(selector==='[data-tab="peluang"]')return {click(){tabOpened++}};return fields[selector]}},render(){rendered++}};
+  vm.createContext(context);
+  vm.runInContext(source+";openDomainFilter('Digital Learning')",context);
+  assert.equal(fields["#searchOpp"].value,"");
+  assert.equal(fields["#filterDomain"].value,"Digital Learning");
+  assert.equal(fields["#filterStatus"].value,"");
+  assert.equal(tabOpened,1);
+  assert.equal(rendered,1);
 });
