@@ -1,0 +1,54 @@
+const { chromium } = require("playwright");
+const { spawn } = require("node:child_process");
+const assert = require("node:assert/strict");
+
+(async () => {
+  const server = spawn("python", ["-m", "http.server", "4173", "--bind", "127.0.0.1"], {
+    stdio: "ignore",
+    cwd: process.cwd()
+  });
+  let browser;
+  try {
+    await new Promise((resolve, reject) => {
+      const deadline = Date.now() + 10000;
+      const check = async () => {
+        try {
+          const response = await fetch("http://127.0.0.1:4173");
+          if (response.ok) return resolve();
+        } catch {}
+        if (Date.now() > deadline) return reject(new Error("Static server tidak siap"));
+        setTimeout(check, 200);
+      };
+      check();
+    });
+
+    browser = await chromium.launch({ headless: true });
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    await page.goto("http://127.0.0.1:4173", { waitUntil: "domcontentloaded" });
+    await page.getByRole("heading", { name: "Pusat Bisnis ARUNIKA" }).waitFor();
+
+    await page.locator('[data-tab="peluang"]').click();
+    await page.locator("#title").fill("Uji Browser Otomatis");
+    await page.locator("#revenue").fill("1500000");
+    await page.locator("#cost").fill("500000");
+    await page.getByRole("button", { name: "Simpan peluang" }).click();
+    await page.locator("#opportunities").getByText("Uji Browser Otomatis", { exact: true }).waitFor();
+
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.locator('[data-tab="peluang"]').click();
+    await page.locator("#opportunities").getByText("Uji Browser Otomatis", { exact: true }).waitFor();
+
+    await page.locator('[data-tab="ringkasan"]').click();
+    await page.getByRole("heading", { name: "Opportunity Pipeline" }).waitFor();
+    assert.equal(await page.locator("#opportunities").count(), 1);
+    console.log("PASS: aplikasi terbuka pada viewport mobile, peluang dapat dibuat, tersimpan setelah reload, dan navigasi ringkasan berfungsi.");
+    await context.close();
+  } finally {
+    if (browser) await browser.close();
+    server.kill();
+  }
+})().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
