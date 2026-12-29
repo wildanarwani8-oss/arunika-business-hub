@@ -77,3 +77,51 @@ test("T20 v0.8 dashboard and Founder Decision Center surfaces exist",()=>{
 test("T21 Safe Mode disables Founder Decision actions",()=>{
   assert.ok(html.includes('#keputusan button[data-founder-action]'));
 });
+
+
+test("T22 Safe Mode remains active after each re-render",()=>{
+  const match=html.match(/function applySafeModeUI\\(\\)\\{[\\s\\S]*?\\n \\}/);
+  assert.ok(match,"actual Safe Mode UI function must exist");
+  const formControls=[{disabled:false},{disabled:false}];
+  let actionControls=[];
+  const banner={textContent:"",classList:{toggle(){}}};
+  const rawButton={classList:{toggle(){}}};
+  const exportButton={disabled:false};
+  const context={
+    safeMode:true,safeReason:"Storage unavailable",rawStoredData:null,
+    document:{
+      querySelector(selector){return selector==="#safeModeNotice"?banner:selector==="#exportRaw"?rawButton:selector==="#export"?exportButton:null},
+      querySelectorAll(selector){return selector.startsWith("#oppForm")||selector.startsWith("#editForm")||selector==="#reset"?formControls:actionControls}
+    },
+    render(){actionControls=[{dataset:{action:"approve"},disabled:false},{dataset:{founderAction:"approve"},disabled:false}]},
+    originalDomainCards(){},
+    applySafeModeUI:null
+  };
+  vm.createContext(context);
+  vm.runInContext(match[0]+";globalThis.applySafeModeUI=applySafeModeUI;",context);
+  const wrapper=html.match(/const oldRenderDomains=render;render=function\\(\\)\\{oldRenderDomains\\(\\);originalDomainCards\\(\\);applySafeModeUI\\(\\)\\};/);
+  assert.ok(wrapper,"render wrapper must reapply Safe Mode after recreating controls");
+  vm.runInContext("const oldRenderDomains=render;render=function(){oldRenderDomains();originalDomainCards();applySafeModeUI()};render()",context);
+  assert.equal(actionControls.length,2);
+  assert.ok(actionControls.every(control=>control.disabled),"newly rendered opportunity and Founder actions must be disabled");
+  assert.ok(formControls.every(control=>control.disabled),"normal form controls must remain disabled");
+  assert.equal(exportButton.disabled,true);
+});
+
+test("T23 status navigation clears old search and domain filters",()=>{
+  const match=html.match(/function openStatusFilter\\(status\\)\\{[\\s\\S]*?\\n\\}/);
+  assert.ok(match,"status navigation helper must exist");
+  const fields={"#searchOpp":{value:"kata lama"},"#filterDomain":{value:"Digital Learning"},"#filterStatus":{value:""}};
+  let tabOpened=0,rendered=0;
+  const context={
+    document:{querySelector(selector){if(selector==='[data-tab="peluang"]')return {click(){tabOpened++}};return fields[selector]}},
+    render(){rendered++}
+  };
+  vm.createContext(context);
+  vm.runInContext(match[0]+";openStatusFilter('Perlu revisi')",context);
+  assert.equal(fields["#searchOpp"].value,"");
+  assert.equal(fields["#filterDomain"].value,"");
+  assert.equal(fields["#filterStatus"].value,"Perlu revisi");
+  assert.equal(tabOpened,1);
+  assert.equal(rendered,1);
+});
