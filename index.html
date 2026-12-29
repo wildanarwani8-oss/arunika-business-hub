@@ -105,7 +105,7 @@ function save(options={}) {
    }catch(rollbackError){rollbackMessage=" Rollback penyimpanan juga gagal: "+(rollbackError.message||"penyimpanan tidak tersedia")+". Jangan tutup halaman sebelum mengekspor data yang masih tersedia."}
   }
   if(previous){state=previous}else{state=cloneState(seed);safeMode=true;safeReason=e.message||"Penyimpanan gagal"}
-  render();document.querySelector("#dataStatus").textContent="Penyimpanan gagal. Perubahan dibatalkan; data terakhir yang valid dipertahankan. "+(e.message||"")+rollbackMessage;applySafeModeUI();return false;
+  render();const failureStatus=rollbackMessage?"Penyimpanan utama gagal dan pemulihan otomatis juga gagal. Data di penyimpanan browser belum dapat dipastikan. ":"Penyimpanan gagal. Perubahan dibatalkan; data terakhir yang valid dipertahankan. ";document.querySelector("#dataStatus").textContent=failureStatus+(e.message||"")+rollbackMessage;applySafeModeUI();return false;
  }
 }
 function applySafeModeUI(){
