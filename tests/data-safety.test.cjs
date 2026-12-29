@@ -22,14 +22,15 @@ function app(initial, options={}) {
   const data = new Map();
   if (initial !== undefined) data.set(KEY, typeof initial === "string" ? initial : JSON.stringify(initial));
   const storage = {
-    getItem(k) { if(options.failGet) throw Error("get blocked"); return data.has(k) ? data.get(k) : null; },
-    setItem(k,v) { if(options.failSet===k || options.failSet==="*" ) throw Error("quota"); data.set(k,String(v)); },
+    getItem(k) { if(options.failGet) throw Error("get blocked"); if(k===KEY&&options.mismatchReadBack&&options.primaryWritten&&!options.mismatchConsumed){options.mismatchConsumed=true;return "read-back-mismatch"} return data.has(k) ? data.get(k) : null; },
+    setItem(k,v) { if(options.failSet===k || options.failSet==="*" || (k===KEY&&options.failRollback&&options.primaryWritten)) throw Error("quota"); data.set(k,String(v)); if(k===KEY)options.primaryWritten=true; },
     removeItem(k) { data.delete(k); }
   };
-  const context = {DOMAINS,localStorage:storage,JSON,Date,Number,String,Array,Object,Set,Error,Math,RegExp,console,render(){},document:{querySelector(){return {textContent:"",classList:{toggle(){}}};},querySelectorAll(){return [];} }};
+  const statusElement={textContent:"",classList:{toggle(){}}};
+  const context = {DOMAINS,localStorage:storage,JSON,Date,Number,String,Array,Object,Set,Error,Math,RegExp,console,render(){},document:{querySelector(selector){return selector==="#dataStatus"?statusElement:{textContent:"",classList:{toggle(){}}};},querySelectorAll(){return [];} }};
   vm.createContext(context);
   vm.runInContext(core + '\n;globalThis.api={loadResult,get state(){return state},set state(v){state=v},get safeMode(){return safeMode},get lastGoodState(){return lastGoodState},cleanState,createRecoveryBackup,save,getDomainMetrics,getCrossDomainMetrics,updateFollowUp,getKeys(){return {KEY,RECOVERY_KEY,CORRUPT_RAW_KEY}},getRaw(k){return localStorage.getItem(k)}};', context);
-  return {api:context.api,data};
+  return {api:context.api,data,statusElement};
 }
 
 test("T01 VALID: data lama yang sah dibaca",()=>{const a=app(valid);assert.equal(a.api.loadResult.mode,"VALID");assert.equal(a.api.state.opps.length,1)});
@@ -268,4 +269,71 @@ test("T32 cross-domain comparison table is wired into dashboard rendering",()=>{
   assert.match(html,/function renderCrossDomainDashboard\(\)/);
   assert.match(html,/renderStatusDashboard\(\);renderFounderCenter\(\);renderCrossDomainDashboard\(\);/);
   assert.match(html,/Aktif = menunggu keputusan \+ perlu revisi/);
+});
+
+
+test("T36 save without backup option does not create a second recovery backup",()=>{
+  const a=app(valid);
+  a.api.state={opps:[],history:[]};
+  assert.equal(a.api.save({backup:false}),true);
+  assert.equal(a.api.getRaw(RECOVERY_KEY),null);
+  assert.deepEqual(JSON.parse(a.api.getRaw(KEY)),{opps:[],history:[]});
+});
+
+test("T37 failed read-back rolls the primary key back to the prior valid bytes",()=>{
+  const a=app(valid,{mismatchReadBack:true});
+  const original=JSON.stringify(valid);
+  a.api.state={opps:[],history:[]};
+  assert.equal(a.api.save({backup:false}),false);
+  assert.equal(a.data.get(KEY),original);
+  assert.equal(a.api.state.opps[0].id,"one");
+});
+
+test("T38 backup failure leaves the prior primary data untouched",()=>{
+  const a=app(valid,{failSet:RECOVERY_KEY});
+  const original=JSON.stringify(valid);
+  a.api.state={opps:[],history:[]};
+  assert.equal(a.api.save(),false);
+  assert.equal(a.data.get(KEY),original);
+  assert.equal(a.api.state.opps[0].id,"one");
+});
+
+test("T39 import flow creates one backup and skips the duplicate save backup",()=>{
+  const handler=html.slice(html.indexOf('document.querySelector("#importFile").onchange='),html.indexOf('document.querySelector("#reset").onclick='));
+  assert.match(handler,/createRecoveryBackup\(\);state=candidate;if\(!save\(\{backup:false\}\)\)/);
+  assert.equal((handler.match(/createRecoveryBackup\(\)/g)||[]).length,1);
+  assert.match(handler,/File melebihi 2 MB/);
+  assert.match(handler,/cleanState\(JSON\.parse/);
+});
+
+test("T40 reset creates exactly one recovery backup before saving",()=>{
+  const handler=html.slice(html.indexOf('document.querySelector("#reset").onclick='),html.indexOf('/* v0.5.0'));
+  assert.match(handler,/createRecoveryBackup\(\);const previous=lastGoodState\?cloneState\(lastGoodState\):null;state=cloneState\(seed\);if\(!save\(\{backup:false\}\)\)/);
+  assert.equal((handler.match(/createRecoveryBackup\(\)/g)||[]).length,1);
+});
+
+test("T41 failed rollback is surfaced without claiming storage was restored",()=>{
+  const a=app(valid,{mismatchReadBack:true,failRollback:true});
+  const original=JSON.stringify(valid);
+  a.api.state={opps:[],history:[]};
+  assert.equal(a.api.save({backup:false}),false);
+  assert.equal(a.api.state.opps[0].id,"one");
+  assert.notEqual(a.data.get(KEY),original,"failed rollback must not be reported as restored bytes");
+  assert.match(html,/Rollback penyimpanan juga gagal:/);
+  assert.match(html,/Jangan tutup halaman sebelum mengekspor data yang masih tersedia/);
+  assert.match(a.statusElement.textContent,/pemulihan otomatis juga gagal/i);
+  assert.match(a.statusElement.textContent,/belum dapat dipastikan/i);
+  assert.doesNotMatch(a.statusElement.textContent,/data terakhir yang valid dipertahankan/i);
+});
+
+test("T42 import handler validates and backs up before replacing state, then saves without a second backup",()=>{
+  const start=html.indexOf('document.querySelector("#importFile").onchange=');
+  const end=html.indexOf('document.querySelector("#reset").onclick=',start);
+  const handler=html.slice(start,end);
+  assert.ok(start>=0&&end>start,"import handler must exist");
+  assert.ok(handler.indexOf("cleanState(JSON.parse")<handler.indexOf("createRecoveryBackup()"),"file validation must precede backup");
+  assert.ok(handler.indexOf("createRecoveryBackup()")<handler.indexOf("state=candidate"),"backup must precede state replacement");
+  assert.match(handler,/save\(\{backup:false\}\)/);
+  assert.equal((handler.match(/createRecoveryBackup\(\)/g)||[]).length,1);
+  assert.match(handler,/if\(!save\(\{backup:false\}\)\)\{if\(previous\)state=previous/);
 });
