@@ -142,3 +142,6 @@ jobs:
           NODE
           
           echo "PASS: seluruh inline JavaScript lolos pemeriksaan sintaks."
+
+      - name: Run Data Safety regression tests
+        run: node --test tests/data-safety.test.cjs
