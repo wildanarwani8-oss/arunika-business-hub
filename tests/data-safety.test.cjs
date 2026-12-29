@@ -74,4 +74,6 @@ test("T20 v0.8 dashboard and Founder Decision Center surfaces exist",()=>{
   assert.match(html,/data-founder-action/);
 });
 
-test("T21 Safe Mode disables Founder Decision actions",()=>{\n  assert.match(html,/#keputusan button\\[data-founder-action\\]/);\n});\n
+test("T21 Safe Mode disables Founder Decision actions",()=>{
+  assert.ok(html.includes('#keputusan button[data-founder-action]'));
+});
