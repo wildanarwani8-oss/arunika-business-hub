@@ -48,3 +48,28 @@ test("T13 write gagal mempertahankan data valid sebelumnya",()=>{const a=app(val
 test("T14 status tidak dikenal ditolak",()=>{const a=app();assert.throws(()=>a.api.cleanState({opps:[{...valid.opps[0],status:"Status Aneh"}],history:[]}),/Status peluang/)});
 test("T15 recovery backup tersedia dan dapat dipulihkan",()=>{const a=app(valid);a.api.createRecoveryBackup();const backup=a.api.getRaw(RECOVERY_KEY);a.data.set(KEY,"broken");a.data.set(KEY,backup);const restored=app(a.data.get(KEY));assert.equal(restored.api.loadResult.mode,"VALID");assert.equal(restored.api.state.opps[0].id,"one")});
 test("T16 data corrupt dikarantina tanpa menimpa raw atau last good backup",()=>{const a=app("{broken");a.data.set(RECOVERY_KEY,JSON.stringify(valid));assert.equal(a.api.createRecoveryBackup(),true);assert.equal(a.api.getRaw(KEY),"{broken");assert.equal(a.api.getRaw(CORRUPT_RAW_KEY),"{broken");assert.deepEqual(JSON.parse(a.api.getRaw(RECOVERY_KEY)),valid)});
+
+test("T17 legacy history {at,text} remains readable without schema loss",()=>{
+  const a=app(valid);
+  const migrated=a.api.cleanState({opps:[],history:[{at:"2026-12-28T00:00:00.000Z",text:"Riwayat lama"}]});
+  assert.deepEqual(migrated.history,[{at:"2026-12-28T00:00:00.000Z",text:"Riwayat lama"}]);
+});
+test("T18 structured decision history preserves opportunity snapshot and note",()=>{
+  const a=app(valid);
+  const item={at:"2026-12-29T00:00:00.000Z",text:"Diminta revisi: Paket konten",opportunityId:"opp-1",opportunityTitle:"Paket konten",action:"revise",note:"Perjelas target peserta"};
+  const migrated=a.api.cleanState({opps:[],history:[item]});
+  assert.deepEqual(migrated.history,[item]);
+});
+test("T19 unknown structured history action is rejected",()=>{
+  const a=app(valid);
+  assert.throws(()=>a.api.cleanState({opps:[],history:[{at:"2026-12-29T00:00:00.000Z",text:"Aksi",action:"delete"}]}),/Aksi riwayat/);
+});
+test("T20 v0.8 dashboard and Founder Decision Center surfaces exist",()=>{
+  assert.match(html,/id="statusMetrics"/);
+  assert.match(html,/id="followUps"/);
+  assert.match(html,/id="keputusan"/);
+  assert.match(html,/id="founderPending"/);
+  assert.match(html,/id="founderRevisions"/);
+  assert.match(html,/data-filter-status/);
+  assert.match(html,/data-founder-action/);
+});
