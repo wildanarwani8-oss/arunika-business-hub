@@ -80,7 +80,7 @@ test("T21 Safe Mode disables Founder Decision actions",()=>{
 
 
 test("T22 Safe Mode remains active after each re-render",()=>{
-  const match=html.match(/function applySafeModeUI\\(\\)\\{[\\s\\S]*?\\n \\}/);
+  const match=html.match(/function applySafeModeUI\(\)\{[\s\S]*?\n \}/);
   assert.ok(match,"actual Safe Mode UI function must exist");
   const formControls=[{disabled:false},{disabled:false}];
   let actionControls=[];
@@ -99,7 +99,7 @@ test("T22 Safe Mode remains active after each re-render",()=>{
   };
   vm.createContext(context);
   vm.runInContext(match[0]+";globalThis.applySafeModeUI=applySafeModeUI;",context);
-  const wrapper=html.match(/const oldRenderDomains=render;render=function\\(\\)\\{oldRenderDomains\\(\\);originalDomainCards\\(\\);applySafeModeUI\\(\\)\\};/);
+  const wrapper=html.match(/const oldRenderDomains=render;render=function\(\)\{oldRenderDomains\(\);originalDomainCards\(\);applySafeModeUI\(\)\};/);
   assert.ok(wrapper,"render wrapper must reapply Safe Mode after recreating controls");
   vm.runInContext("const oldRenderDomains=render;render=function(){oldRenderDomains();originalDomainCards();applySafeModeUI()};render()",context);
   assert.equal(actionControls.length,2);
@@ -109,7 +109,7 @@ test("T22 Safe Mode remains active after each re-render",()=>{
 });
 
 test("T23 status navigation clears old search and domain filters",()=>{
-  const match=html.match(/function openStatusFilter\\(status\\)\\{[\\s\\S]*?\\n\\}/);
+  const match=html.match(/function openStatusFilter\(status\)\{[\s\S]*?\n\}/);
   assert.ok(match,"status navigation helper must exist");
   const fields={"#searchOpp":{value:"kata lama"},"#filterDomain":{value:"Digital Learning"},"#filterStatus":{value:""}};
   let tabOpened=0,rendered=0;
