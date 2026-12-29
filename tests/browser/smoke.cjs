@@ -33,11 +33,11 @@ const assert = require("node:assert/strict");
     await page.locator("#revenue").fill("1500000");
     await page.locator("#cost").fill("500000");
     await page.getByRole("button", { name: "Simpan peluang" }).click();
-    await page.getByText("Uji Browser Otomatis", { exact: true }).waitFor();
+    await page.locator("#opportunities").getByText("Uji Browser Otomatis", { exact: true }).waitFor();
 
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.locator('[data-tab="peluang"]').click();
-    await page.getByText("Uji Browser Otomatis", { exact: true }).waitFor();
+    await page.locator("#opportunities").getByText("Uji Browser Otomatis", { exact: true }).waitFor();
 
     await page.locator('[data-tab="ringkasan"]').click();
     await page.getByRole("heading", { name: "Opportunity Pipeline" }).waitFor();
