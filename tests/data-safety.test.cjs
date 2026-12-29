@@ -259,6 +259,10 @@ test("T31 cross-domain metrics compare active, approved, deferred and financial 
   assert.equal(rows.length,4);
 });
 
+
+test("T33 activity history supports search and category filters",()=>{assert.match(html,/id="historySearch"/);assert.match(html,/id="historyType"/);assert.match(html,/function renderHistory\(\)/);assert.match(html,/historyCategory\(h\)/);assert.match(html,/addEventListener\("input",renderHistory\)/);assert.match(html,/addEventListener\("change",renderHistory\)/)});
+test("T34 structured create, edit, and delete actions are accepted",()=>{assert.match(html,/"reactivate","create","edit","delete"/);assert.match(html,/Peluang dibuat/);assert.match(html,/Peluang diedit/);assert.match(html,/Peluang dihapus/)});
+test("T35 opportunity activity records retain linked identity",()=>{assert.match(html,/function log\(text,o,action\)/);assert.match(html,/entry\.opportunityId=o\.id/);assert.match(html,/log\("Peluang dibuat: "\+o\.title,o,"create"\)/);assert.match(html,/log\("Peluang diedit: "\+t,o,"edit"\)/);assert.match(html,/log\("Peluang dihapus: "\+o\.title,o,"delete"\)/)});
 test("T32 cross-domain comparison table is wired into dashboard rendering",()=>{
   assert.match(html,/<tbody id="domainComparison"><\/tbody>/);
   assert.match(html,/function renderCrossDomainDashboard\(\)/);
