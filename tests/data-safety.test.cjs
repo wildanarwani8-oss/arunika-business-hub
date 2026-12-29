@@ -109,7 +109,7 @@ test("T22 Safe Mode remains active after each re-render",()=>{
 });
 
 test("T23 status navigation clears old search and domain filters",()=>{
-  const match=html.match(/function openStatusFilter\(status\)\{[\s\S]*?\n\}/);
+  const match=html.match(/function openStatusFilter\(status\)\{[^}]*\}/);
   assert.ok(match,"status navigation helper must exist");
   const fields={"#searchOpp":{value:"kata lama"},"#filterDomain":{value:"Digital Learning"},"#filterStatus":{value:""}};
   let tabOpened=0,rendered=0;
