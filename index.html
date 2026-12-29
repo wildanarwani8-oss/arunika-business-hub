@@ -51,16 +51,18 @@ function cleanState(x){
  return {opps,history};
 }
 function load(){
- try{const raw=localStorage.getItem(KEY);if(raw===null)return {mode:"EMPTY",state:cloneState(seed),raw:null};return {mode:"VALID",state:cleanState(JSON.parse(raw)),raw};}
- catch(e){return {mode:"CORRUPT",state:cloneState(seed),raw:(()=>{try{return localStorage.getItem(KEY)}catch(_){return null}})(),error:e.message||"Data tidak dapat dibaca"}}
+ let raw;
+ try{raw=localStorage.getItem(KEY)}catch(e){return {mode:"UNAVAILABLE",state:cloneState(seed),raw:null,error:"Penyimpanan browser tidak dapat diakses"}}
+ if(raw===null)return {mode:"EMPTY",state:cloneState(seed),raw:null};
+ try{return {mode:"VALID",state:cleanState(JSON.parse(raw)),raw}}
+ catch(e){return {mode:"CORRUPT",state:cloneState(seed),raw,error:e.message||"Data tersimpan rusak"}}
 }
 const loadResult=load();
 let state=loadResult.state;
-let safeMode=loadResult.mode==="CORRUPT";
-let safeReason=loadResult.mode==="CORRUPT"?loadResult.error:"";
+let safeMode=loadResult.mode==="CORRUPT"||loadResult.mode==="UNAVAILABLE";
+let safeReason=safeMode?loadResult.error:"";
 let rawStoredData=loadResult.raw;
 let lastGoodState=loadResult.mode==="VALID"?cloneState(loadResult.state):(loadResult.mode==="EMPTY"?cloneState(seed):null);
-if(loadResult.mode==="EMPTY"){try{localStorage.getItem(KEY)}catch(e){safeMode=true;safeReason="Penyimpanan browser tidak tersedia.";lastGoodState=null}}
 function createRecoveryBackup(){
  try{
   const raw=localStorage.getItem(KEY);
@@ -82,7 +84,7 @@ function save(){
   state=verified;lastGoodState=cloneState(verified);safeMode=false;safeReason="";rawStoredData=null;
   render();document.querySelector("#dataStatus").textContent="Data tersimpan dan diverifikasi di browser perangkat ini.";applySafeModeUI();return true;
  }catch(e){
-  if(previous){state=previous}else{safeMode=true;safeReason=e.message||"Penyimpanan gagal"}
+  if(previous){state=previous}else{state=cloneState(seed);safeMode=true;safeReason=e.message||"Penyimpanan gagal"}
   render();document.querySelector("#dataStatus").textContent="Penyimpanan gagal. Perubahan dibatalkan; data terakhir yang valid dipertahankan. "+(e.message||"");applySafeModeUI();return false;
  }
 }
@@ -91,7 +93,7 @@ function applySafeModeUI(){
  if(banner){banner.classList.toggle("hidden",!safeMode);banner.textContent=safeMode?"MODE AMAN: "+safeReason+" Data aktif tidak diubah. Ekspor data mentah bila tersedia, lalu pulihkan dari JSON yang valid.":""}
  document.querySelectorAll("#oppForm input,#oppForm select,#oppForm textarea,#oppForm button,#editForm input,#editForm select,#editForm textarea,#editForm button,#reset").forEach(el=>el.disabled=safeMode);
  document.querySelectorAll("#opportunities button[data-action]").forEach(el=>el.disabled=safeMode);
- const rawButton=document.querySelector("#exportRaw");if(rawButton)rawButton.classList.toggle("hidden",!safeMode||rawStoredData===null);
+ const rawButton=document.querySelector("#exportRaw");if(rawButton)rawButton.classList.toggle("hidden",!safeMode||rawStoredData===null);const exportButton=document.querySelector("#export");if(exportButton)exportButton.disabled=safeMode;
 }
 function rupiah(n){return new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(Number(n)||0)}
 function log(text){state.history.unshift({at:new Date().toISOString(),text});state.history=state.history.slice(0,100)}
