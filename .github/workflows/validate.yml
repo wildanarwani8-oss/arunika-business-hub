@@ -92,6 +92,13 @@ jobs:
               'value="high"',
               'value="medium"',
               'value="low"',
+              'id="safeModeNotice"',
+              'id="exportRaw"',
+              "RECOVERY_KEY",
+              "CORRUPT_RAW_KEY",
+              "function createRecoveryBackup()",
+              "function applySafeModeUI()",
+              'mode:"UNAVAILABLE"',
           ]
           missing = [item for item in required if item not in html]
           if missing:
