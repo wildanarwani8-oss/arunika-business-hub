@@ -21,6 +21,12 @@ Standalone, mobile-first Indonesian prototype for ARUNIKA.
 - Structured history preserves compatibility with legacy `{at,text}` records.
 - Uses the existing browser-local state and storage key; no duplicate opportunity store or backend.
 
+## Dynamic Intelligence (v1.1)
+- Replaces fixed recommendation tips with local, data-driven recommendations from the existing opportunity list.
+- Uses a transparent deterministic score based on priority, deadline, Founder decision/follow-up status, and estimated surplus.
+- Shows up to three next actions with the reasons behind each recommendation; displays an honest empty state when no opportunities exist.
+- Does not mutate opportunity records and does not use external AI, APIs, a backend, or paid services.
+
 ## Data Safety and Regression Tests
 - Safe Loading distinguishes EMPTY, VALID, CORRUPT, and UNAVAILABLE; corrupt or inaccessible storage never silently falls back to normal seed operation.
 - Safe Mode prevents ordinary edits while preserving the raw corrupt payload for export when readable.
