@@ -28,7 +28,7 @@ function app(initial, options={}) {
   };
   const context = {DOMAINS,localStorage:storage,JSON,Date,Number,String,Array,Object,Set,Error,Math,RegExp,console,render(){},document:{querySelector(){return {textContent:"",classList:{toggle(){}}};},querySelectorAll(){return [];} }};
   vm.createContext(context);
-  vm.runInContext(core + '\n;globalThis.api={loadResult,get state(){return state},set state(v){state=v},get safeMode(){return safeMode},get lastGoodState(){return lastGoodState},cleanState,createRecoveryBackup,save,getDomainMetrics,updateFollowUp,getKeys(){return {KEY,RECOVERY_KEY,CORRUPT_RAW_KEY}},getRaw(k){return localStorage.getItem(k)}};', context);
+  vm.runInContext(core + '\n;globalThis.api={loadResult,get state(){return state},set state(v){state=v},get safeMode(){return safeMode},get lastGoodState(){return lastGoodState},cleanState,createRecoveryBackup,save,getDomainMetrics,getCrossDomainMetrics,updateFollowUp,getKeys(){return {KEY,RECOVERY_KEY,CORRUPT_RAW_KEY}},getRaw(k){return localStorage.getItem(k)}};', context);
   return {api:context.api,data};
 }
 
@@ -238,4 +238,30 @@ test("T30 invalid follow-up states and actions are rejected safely",()=>{
   const invalid=JSON.parse(JSON.stringify(valid));
   invalid.opps[0].followUpStatus="Status Asing";
   assert.throws(()=>a.api.cleanState(invalid),/Status tindak lanjut tidak dikenal/);
+});
+
+test("T31 cross-domain metrics compare active, approved, deferred and financial estimates",()=>{
+  const a=app(valid);
+  const items=[
+    {domain:"Digital Learning",status:"Menunggu keputusan",revenue:100,cost:20},
+    {domain:"Digital Learning",status:"Perlu revisi",revenue:300,cost:100},
+    {domain:"Digital Learning",status:"Disetujui",revenue:200,cost:50},
+    {domain:"Digital Learning",status:"Ditunda",revenue:400,cost:150},
+    {domain:"Creator Commerce",status:"Disetujui",revenue:999,cost:1}
+  ];
+  const rows=a.api.getCrossDomainMetrics(items);
+  const learning=rows.find(row=>row.domain==="Digital Learning");
+  const creator=rows.find(row=>row.domain==="Creator Commerce");
+  assert.deepEqual(JSON.parse(JSON.stringify(learning)),{domain:"Digital Learning",total:4,active:2,approved:1,deferred:1,revenue:1000,cost:320,surplus:680,approvedSurplus:150});
+  assert.equal(creator.active,0);
+  assert.equal(creator.approved,1);
+  assert.equal(creator.approvedSurplus,998);
+  assert.equal(rows.length,4);
+});
+
+test("T32 cross-domain comparison table is wired into dashboard rendering",()=>{
+  assert.match(html,/<tbody id="domainComparison"><\/tbody>/);
+  assert.match(html,/function renderCrossDomainDashboard\(\)/);
+  assert.match(html,/renderStatusDashboard\(\);renderFounderCenter\(\);renderCrossDomainDashboard\(\);/);
+  assert.match(html,/Aktif = menunggu keputusan \+ perlu revisi/);
 });
