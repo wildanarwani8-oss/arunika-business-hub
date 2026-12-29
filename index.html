@@ -98,7 +98,7 @@ function applySafeModeUI(){
  const banner=document.querySelector("#safeModeNotice");
  if(banner){banner.classList.toggle("hidden",!safeMode);banner.textContent=safeMode?"MODE AMAN: "+safeReason+" Data aktif tidak diubah. Ekspor data mentah bila tersedia, lalu pulihkan dari JSON yang valid.":""}
  document.querySelectorAll("#oppForm input,#oppForm select,#oppForm textarea,#oppForm button,#editForm input,#editForm select,#editForm textarea,#editForm button,#reset").forEach(el=>el.disabled=safeMode);
- document.querySelectorAll("#opportunities button[data-action]").forEach(el=>el.disabled=safeMode);
+ document.querySelectorAll("#opportunities button[data-action],#keputusan button[data-founder-action]").forEach(el=>el.disabled=safeMode);
  const rawButton=document.querySelector("#exportRaw");if(rawButton)rawButton.classList.toggle("hidden",!safeMode||rawStoredData===null);const exportButton=document.querySelector("#export");if(exportButton)exportButton.disabled=safeMode;
 }
 function rupiah(n){return new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(Number(n)||0)}
