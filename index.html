@@ -88,8 +88,8 @@ function save(options={}) {
   previousRawRead=true;
   if(createBackup)createRecoveryBackup();
   const serialized=JSON.stringify(candidate);
-  primaryWriteAttempted=true;
   localStorage.setItem(KEY,serialized);
+  primaryWriteAttempted=true;
   const written=localStorage.getItem(KEY);
   if(written!==serialized)throw Error("Verifikasi baca ulang gagal");
   const verified=cleanState(JSON.parse(written));
