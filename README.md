@@ -10,27 +10,30 @@ Standalone, mobile-first Indonesian prototype for ARUNIKA.
 - Revenue, cost, and estimated surplus.
 - Activity history, browser-local persistence, JSON export/import, and demo reset.
 
-## Business Pipeline & Founder Decision Center (v0.8.0)
+## Business Pipeline & Founder Decision Center (v0.8.1)
 - Dashboard status counts for waiting, approved, revision requested, and deferred opportunities, with direct filtered navigation.
 - Follow-up list highlights pending decisions, revision requests, and overdue opportunities.
 - Dedicated Founder Decision Center shows financial estimates and supports approve, request revision with a required note, or defer.
-- Structured decision history stores opportunity ID/title snapshots and revision notes while preserving legacy `{at,text}` records.
+- Domain-level opportunity summaries show status counts, estimated revenue, cost, total surplus, and approved surplus.
+- Cross-domain dashboard compares active, approved, and deferred opportunities across all four domains.
+- Follow-up workflow supports starting and completing approved work, resubmitting revisions, and reactivating deferred opportunities.
+- Activity history supports search and category filters, summary counts, and opportunity-linked create/edit/delete/decision/follow-up events.
+- Structured history preserves compatibility with legacy `{at,text}` records.
 - Uses the existing browser-local state and storage key; no duplicate opportunity store or backend.
 
-## Data Safety (v0.7.0)
+## Data Safety and Regression Tests
 - Safe Loading distinguishes EMPTY, VALID, CORRUPT, and UNAVAILABLE; corrupt or inaccessible storage never silently falls back to normal seed operation.
 - Safe Mode prevents ordinary edits while preserving the raw corrupt payload for export when readable.
 - Import and reset create a separate local recovery backup or quarantine the raw corrupt payload, then verify the stored copy before continuing.
 - Imports reject unknown or missing opportunity statuses; only legacy defaults for missing priority (`medium`) and target date (`empty`) are retained.
 - Saves validate the candidate, preserve the prior valid data, write, read back, and validate again before reporting success.
-- Regression coverage includes T01-T16, including corrupt storage, quota failures, backup verification, recovery, and legacy migration.
+- The complete automated regression suite currently contains T01-T35, covering data safety/recovery, dashboard and Founder decisions, navigation and domain metrics, follow-up lifecycle, cross-domain reporting, and activity history.
 
 ## Run
-Open `index.html` in a modern browser, or serve the `arunika/` directory as a static website.
+Open the repository-root `index.html` in a modern browser, or serve the repository root as a static website (for example, `python -m http.server 8000` from the repository root).
 
 ## Important
 - Demo data only. No customer data, login, payments, external APIs, analytics, or backend.
 - Not connected to the production AINUN CORE.
 - Browser-local data stays in the browser/device where it was entered.
-- This folder is isolated from the repository root experience.
 - No paid hosting or services are required by this prototype.
