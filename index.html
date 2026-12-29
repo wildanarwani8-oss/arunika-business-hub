@@ -128,7 +128,8 @@ function renderFounderCenter(){
  document.querySelector("#founderPending").innerHTML=pending.length?pending.map(card).join(""):'<div class="card muted">Tidak ada peluang yang menunggu keputusan.</div>';
  document.querySelector("#founderRevisions").innerHTML=revisions.length?revisions.map(card).join(""):'<div class="card muted">Tidak ada permintaan revisi yang menunggu tindak lanjut.</div>';
 }
-document.querySelector("#ringkasan").addEventListener("click",e=>{const b=e.target.closest("[data-filter-status]");if(!b)return;document.querySelector("#filterStatus").value=b.dataset.filterStatus;document.querySelector('[data-tab="peluang"]').click();render()});
+function openStatusFilter(status){document.querySelector("#searchOpp").value="";document.querySelector("#filterDomain").value="";document.querySelector("#filterStatus").value=status;document.querySelector('[data-tab="peluang"]').click();render()}
+document.querySelector("#ringkasan").addEventListener("click",e=>{const b=e.target.closest("[data-filter-status]");if(!b)return;openStatusFilter(b.dataset.filterStatus)});
 document.querySelector("#keputusan").addEventListener("click",e=>{const b=e.target.closest("button[data-founder-action]");if(!b)return;const id=b.dataset.id,action=b.dataset.founderAction;if(action==="approve")decide(id,"Disetujui");else if(action==="defer")decide(id,"Ditunda");else if(action==="revise")revise(id)});
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".view").forEach(x=>x.classList.toggle("hidden",x.id!==b.dataset.tab))}));
@@ -157,7 +158,7 @@ render=function(){originalRender();const q=(document.querySelector("#searchOpp")
 ["searchOpp","filterDomain","filterStatus"].forEach(id=>filterBox.querySelector("#"+id).addEventListener(id==="searchOpp"?"input":"change",render));
 filterBox.querySelector("#clearFilters").onclick=()=>{filterBox.querySelector("#searchOpp").value="";filterBox.querySelector("#filterDomain").value="";filterBox.querySelector("#filterStatus").value="";render()};
 const originalDomainCards=()=>{document.querySelector("#domains").innerHTML=DOMAINS.map(d=>{const a=state.opps.filter(o=>o.domain===d.name),r=a.reduce((n,o)=>n+o.revenue,0),c=a.reduce((n,o)=>n+o.cost,0);return '<article class="card domain"><h3>'+d.name+'</h3><div class="muted">'+d.desc+'</div><div class="metric">'+a.length+' peluang</div><div class="muted">Pendapatan '+rupiah(r)+' · Surplus '+rupiah(r-c)+'</div></article>'}).join("")};
-const oldRenderDomains=render;render=function(){oldRenderDomains();originalDomainCards()};render();
+const oldRenderDomains=render;render=function(){oldRenderDomains();originalDomainCards();applySafeModeUI()};render();
 applySafeModeUI();
 if(safeMode)document.querySelector("#dataStatus").textContent="Data tidak dimuat ke mode normal. Tidak ada data yang ditimpa.";
 
