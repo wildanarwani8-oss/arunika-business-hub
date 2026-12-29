@@ -60,9 +60,9 @@ test("T18 structured decision history preserves opportunity snapshot and note",(
   const migrated=a.api.cleanState({opps:[],history:[item]});
   assert.equal(JSON.stringify(migrated.history),JSON.stringify([item]));
 });
-test("T19 unknown structured history action is rejected",()=>{
+test("T19 unsupported structured history action is rejected",()=>{
   const a=app(valid);
-  assert.throws(()=>a.api.cleanState({opps:[],history:[{at:"2026-12-29T00:00:00.000Z",text:"Aksi",action:"delete"}]}),/Aksi riwayat/);
+  assert.throws(()=>a.api.cleanState({opps:[],history:[{at:"2026-12-29T00:00:00.000Z",text:"Aksi",action:"unknown_action"}]}),/Aksi riwayat/);
 });
 test("T20 v0.8 dashboard and Founder Decision Center surfaces exist",()=>{
   assert.match(html,/id="statusMetrics"/);
@@ -259,6 +259,10 @@ test("T31 cross-domain metrics compare active, approved, deferred and financial 
   assert.equal(rows.length,4);
 });
 
+
+test("T33 activity history supports search and category filters",()=>{assert.match(html,/id="historySearch"/);assert.match(html,/id="historyType"/);assert.match(html,/function renderHistory\(\)/);assert.match(html,/renderHistory\(\);renderStatusDashboard\(\)/);assert.match(html,/historyCategory\(h\)/);assert.match(html,/addEventListener\("input",renderHistory\)/);assert.match(html,/addEventListener\("change",renderHistory\)/)});
+test("T34 structured create, edit, and delete actions are accepted",()=>{assert.match(html,/"reactivate","create","edit","delete"/);assert.match(html,/Peluang dibuat/);assert.match(html,/Peluang diedit/);assert.match(html,/Peluang dihapus/)});
+test("T35 opportunity activity records retain linked identity",()=>{assert.match(html,/function log\(text,o,action\)/);assert.match(html,/entry\.opportunityId=o\.id/);assert.match(html,/log\("Peluang dibuat: "\+o\.title,o,"create"\)/);assert.match(html,/log\("Peluang diedit: "\+t,o,"edit"\)/);assert.match(html,/log\("Peluang dihapus: "\+o\.title,o,"delete"\)/)});
 test("T32 cross-domain comparison table is wired into dashboard rendering",()=>{
   assert.match(html,/<tbody id="domainComparison"><\/tbody>/);
   assert.match(html,/function renderCrossDomainDashboard\(\)/);
