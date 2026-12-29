@@ -127,3 +127,22 @@ test("T23 status navigation clears old search and domain filters",()=>{
   assert.equal(tabOpened,1);
   assert.equal(rendered,1);
 });
+
+
+test("T24 approved and deferred opportunity cards do not show pending decision actions",()=>{
+  const start=html.indexOf("function opportunityDecisionActions(o){");
+  const end=html.indexOf("\nfunction render(){",start);
+  assert.ok(start>=0&&end>start,"opportunity decision action renderer must exist");
+  const source=html.slice(start,end);
+  const context={esc(value){return String(value)}};
+  vm.createContext(context);
+  vm.runInContext(source+";globalThis.renderActions=opportunityDecisionActions",context);
+  const approved=context.renderActions({id:"one",status:"Disetujui"});
+  const deferred=context.renderActions({id:"two",status:"Ditunda"});
+  const pending=context.renderActions({id:"three",status:"Menunggu keputusan"});
+  const revision=context.renderActions({id:"four",status:"Perlu revisi"});
+  assert.equal(approved,"");
+  assert.equal(deferred,"");
+  assert.match(pending,/Setujui/);
+  assert.match(revision,/Revisi/);
+});
