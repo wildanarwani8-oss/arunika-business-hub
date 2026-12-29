@@ -60,9 +60,9 @@ test("T18 structured decision history preserves opportunity snapshot and note",(
   const migrated=a.api.cleanState({opps:[],history:[item]});
   assert.equal(JSON.stringify(migrated.history),JSON.stringify([item]));
 });
-test("T19 unknown structured history action is rejected",()=>{
+test("T19 unsupported structured history action is rejected",()=>{
   const a=app(valid);
-  assert.throws(()=>a.api.cleanState({opps:[],history:[{at:"2026-12-29T00:00:00.000Z",text:"Aksi",action:"delete"}]}),/Aksi riwayat/);
+  assert.throws(()=>a.api.cleanState({opps:[],history:[{at:"2026-12-29T00:00:00.000Z",text:"Aksi",action:"unknown_action"}]}),/Aksi riwayat/);
 });
 test("T20 v0.8 dashboard and Founder Decision Center surfaces exist",()=>{
   assert.match(html,/id="statusMetrics"/);
