@@ -23,8 +23,9 @@ Standalone, mobile-first Indonesian prototype for ARUNIKA.
 
 ## Dynamic Intelligence (v1.1)
 - Replaces fixed recommendation tips with local, data-driven recommendations from the existing opportunity list.
-- Uses a transparent deterministic score based on priority, deadline, Founder decision/follow-up status, and estimated surplus.
-- Shows up to three next actions with the reasons behind each recommendation; displays an honest empty state when no opportunities exist.
+- Uses a transparent deterministic score: priority high +25 / medium +12 / low +0; overdue deadline +35 / due today +22 / future +8; Founder status revision +30 / waiting decision +20 / approved and ready +18 / approved and in progress +12 / deferred +3; positive estimated surplus +8 / negative estimated surplus +12 / break-even +0.
+- Shows up to three next actions with the reasons behind each recommendation. Approved opportunities with follow-up status **Selesai** are excluded from active recommendations; completed work remains in the opportunity list. An honest empty state appears when no active opportunities need recommendations.
+- Ties are sorted by opportunity title (Indonesian locale). The score is a prioritization heuristic, not a financial forecast or automated decision.
 - Does not mutate opportunity records and does not use external AI, APIs, a backend, or paid services.
 
 ## Data Safety and Regression Tests
@@ -33,7 +34,7 @@ Standalone, mobile-first Indonesian prototype for ARUNIKA.
 - Import and reset create a separate local recovery backup or quarantine the raw corrupt payload, then verify the stored copy before continuing.
 - Imports reject unknown or missing opportunity statuses; only legacy defaults for missing priority (`medium`) and target date (`empty`) are retained.
 - Saves validate the candidate, preserve the prior valid data, write, read back, and validate again before reporting success.
-- The complete automated regression suite currently contains T01-T42, covering data safety/recovery, dashboard and Founder decisions, navigation and domain metrics, follow-up lifecycle, cross-domain reporting, and activity history.
+- The complete automated regression suite currently contains T01-T48, covering data safety/recovery, dashboard and Founder decisions, navigation and domain metrics, follow-up lifecycle, cross-domain reporting, and activity history.
 
 ## Run
 Open the repository-root `index.html` in a modern browser, or serve the repository root as a static website (for example, `python -m http.server 8000` from the repository root).
