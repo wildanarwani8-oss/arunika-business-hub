@@ -78,12 +78,17 @@ function createRecoveryBackup(){
   return true;
  }catch(e){throw Error("Backup pemulihan gagal: "+(e.message||"penyimpanan tidak tersedia"))}
 }
-function save(){
+function save(options={}) {
+ const createBackup=options.backup!==false;
  const candidate=cloneState(state),previous=lastGoodState?cloneState(lastGoodState):null;
+ let previousRaw=null,previousRawRead=false,primaryWriteAttempted=false;
  try{
   cleanState(candidate);
-  createRecoveryBackup();
+  previousRaw=localStorage.getItem(KEY);
+  previousRawRead=true;
+  if(createBackup)createRecoveryBackup();
   const serialized=JSON.stringify(candidate);
+  primaryWriteAttempted=true;
   localStorage.setItem(KEY,serialized);
   const written=localStorage.getItem(KEY);
   if(written!==serialized)throw Error("Verifikasi baca ulang gagal");
@@ -91,8 +96,16 @@ function save(){
   state=verified;lastGoodState=cloneState(verified);safeMode=false;safeReason="";rawStoredData=null;
   render();document.querySelector("#dataStatus").textContent="Data tersimpan dan diverifikasi di browser perangkat ini.";applySafeModeUI();return true;
  }catch(e){
+  let rollbackMessage="";
+  if(primaryWriteAttempted&&previousRawRead){
+   try{
+    if(previousRaw===null)localStorage.removeItem(KEY);
+    else localStorage.setItem(KEY,previousRaw);
+    if(localStorage.getItem(KEY)!==previousRaw)throw Error("Verifikasi rollback gagal");
+   }catch(rollbackError){rollbackMessage=" Rollback penyimpanan juga gagal: "+(rollbackError.message||"penyimpanan tidak tersedia")+". Jangan tutup halaman sebelum mengekspor data yang masih tersedia."}
+  }
   if(previous){state=previous}else{state=cloneState(seed);safeMode=true;safeReason=e.message||"Penyimpanan gagal"}
-  render();document.querySelector("#dataStatus").textContent="Penyimpanan gagal. Perubahan dibatalkan; data terakhir yang valid dipertahankan. "+(e.message||"");applySafeModeUI();return false;
+  render();document.querySelector("#dataStatus").textContent="Penyimpanan gagal. Perubahan dibatalkan; data terakhir yang valid dipertahankan. "+(e.message||"")+rollbackMessage;applySafeModeUI();return false;
  }
 }
 function applySafeModeUI(){
@@ -154,7 +167,7 @@ document.querySelector("#opportunities").addEventListener("click",e=>{const b=e.
 window.revise=id=>{const o=state.opps.find(x=>x.id===id);if(!o)return;const n=prompt("Tuliskan catatan revisi untuk peluang ini:");if(n===null)return;if(!n.trim()){alert("Catatan revisi wajib diisi.");return}o.status="Perlu revisi";o.revision=n.trim();o.followUpStatus="Menunggu revisi";recordDecision(o,"revise",n.trim());save()};
 document.querySelector("#export").onclick=()=>{const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="arunika-backup.json";a.click();URL.revokeObjectURL(a.href)};
 document.querySelector("#exportRaw").onclick=()=>{if(rawStoredData===null)return;const blob=new Blob([rawStoredData],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="arunika-raw-recovery.json";a.click();URL.revokeObjectURL(a.href)};
-document.querySelector("#importFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>2*1024*1024)throw Error("File melebihi 2 MB");const candidate=cleanState(JSON.parse(await f.text()));if(!confirm("Impor "+candidate.opps.length+" peluang dan "+candidate.history.length+" riwayat? Data browser saat ini akan diganti."))return;createRecoveryBackup();const previous=lastGoodState?cloneState(lastGoodState):null;state=candidate;if(!save()){if(previous)state=previous;throw Error("Pemulihan gagal disimpan. Data sebelumnya tetap dipertahankan.")}document.querySelector("#dataStatus").textContent="Pemulihan berhasil. Data baru telah dibaca ulang dan diverifikasi."}catch(err){alert("Impor gagal: "+(err.message||"File JSON tidak valid."))}finally{e.target.value=""}};
+document.querySelector("#importFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>2*1024*1024)throw Error("File melebihi 2 MB");const candidate=cleanState(JSON.parse(await f.text()));if(!confirm("Impor "+candidate.opps.length+" peluang dan "+candidate.history.length+" riwayat? Data browser saat ini akan diganti."))return;const previous=lastGoodState?cloneState(lastGoodState):null;createRecoveryBackup();state=candidate;if(!save({backup:false})){if(previous)state=previous;throw Error("Pemulihan gagal disimpan. Data sebelumnya tetap dipertahankan. Periksa ketersediaan penyimpanan perangkat.")}document.querySelector("#dataStatus").textContent="Pemulihan berhasil. Data baru telah dibaca ulang dan diverifikasi."}catch(err){alert("Impor gagal: "+(err.message||"File JSON tidak valid."))}finally{e.target.value=""}};
 document.querySelector("#reset").onclick=()=>{if(!confirm("Reset seluruh data demo? Backup pemulihan akan dibuat dan diverifikasi terlebih dahulu."))return;try{createRecoveryBackup();const previous=lastGoodState?cloneState(lastGoodState):null;state=cloneState(seed);if(!save()){if(previous)state=previous;throw Error("Reset dibatalkan karena penyimpanan gagal.")}document.querySelector("#dataStatus").textContent="Data demo direset dan hasilnya diverifikasi."}catch(err){document.querySelector("#dataStatus").textContent=err.message||"Reset dibatalkan."}};
 
 /* v0.5.0: mobile-friendly edit, search/filter, domain performance */
