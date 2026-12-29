@@ -28,7 +28,7 @@ function app(initial, options={}) {
   };
   const context = {DOMAINS,localStorage:storage,JSON,Date,Number,String,Array,Object,Set,Error,Math,RegExp,console,render(){},document:{querySelector(){return {textContent:"",classList:{toggle(){}}};},querySelectorAll(){return [];} }};
   vm.createContext(context);
-  vm.runInContext(core + '\n;globalThis.api={loadResult,get state(){return state},set state(v){state=v},get safeMode(){return safeMode},get lastGoodState(){return lastGoodState},cleanState,createRecoveryBackup,save,getDomainMetrics,getKeys(){return {KEY,RECOVERY_KEY,CORRUPT_RAW_KEY}},getRaw(k){return localStorage.getItem(k)}};', context);
+  vm.runInContext(core + '\n;globalThis.api={loadResult,get state(){return state},set state(v){state=v},get safeMode(){return safeMode},get lastGoodState(){return lastGoodState},cleanState,createRecoveryBackup,save,getDomainMetrics,updateFollowUp,getKeys(){return {KEY,RECOVERY_KEY,CORRUPT_RAW_KEY}},getRaw(k){return localStorage.getItem(k)}};', context);
   return {api:context.api,data};
 }
 
@@ -176,4 +176,66 @@ test("T26 domain dashboard navigation clears search and status filters",()=>{
   assert.equal(fields["#filterStatus"].value,"");
   assert.equal(tabOpened,1);
   assert.equal(rendered,1);
+});
+
+
+test("T27 legacy opportunities receive compatible follow-up defaults",()=>{
+  const pending=app(valid);
+  assert.equal(pending.api.state.opps[0].followUpStatus,"Menunggu keputusan");
+  const approvedData=JSON.parse(JSON.stringify(valid));
+  approvedData.opps[0].status="Disetujui";
+  const approved=app(approvedData);
+  assert.equal(approved.api.state.opps[0].followUpStatus,"Siap dimulai");
+  const revisionData=JSON.parse(JSON.stringify(valid));
+  revisionData.opps[0].status="Perlu revisi";
+  const revision=app(revisionData);
+  assert.equal(revision.api.state.opps[0].followUpStatus,"Menunggu revisi");
+  const deferredData=JSON.parse(JSON.stringify(valid));
+  deferredData.opps[0].status="Ditunda";
+  const deferred=app(deferredData);
+  assert.equal(deferred.api.state.opps[0].followUpStatus,"Dipantau");
+});
+
+test("T28 approved opportunity follows start-to-complete workflow with linked history",()=>{
+  const a=app(valid);
+  const o=a.api.state.opps[0];
+  o.status="Disetujui";
+  o.followUpStatus="Siap dimulai";
+  assert.equal(a.api.updateFollowUp("one","start"),true);
+  assert.equal(o.followUpStatus,"Berjalan");
+  assert.equal(a.api.state.history[0].opportunityId,"one");
+  assert.equal(a.api.state.history[0].opportunityTitle,"Peluang uji");
+  assert.equal(a.api.state.history[0].action,"followup_start");
+  assert.equal(a.api.updateFollowUp("one","complete"),true);
+  assert.equal(o.followUpStatus,"Selesai");
+  assert.equal(a.api.state.history[0].action,"followup_complete");
+  assert.equal(a.api.updateFollowUp("one","complete"),false);
+});
+
+test("T29 revision resubmission and deferred reactivation return to founder queue",()=>{
+  const a=app(valid);
+  const o=a.api.state.opps[0];
+  o.status="Perlu revisi";
+  o.revision="Perjelas ruang lingkup";
+  o.followUpStatus="Menunggu revisi";
+  assert.equal(a.api.updateFollowUp("one","revision_resubmitted"),true);
+  assert.equal(o.status,"Menunggu keputusan");
+  assert.equal(o.followUpStatus,"Menunggu keputusan");
+  assert.equal(o.revision,"");
+  assert.equal(a.api.state.history[0].action,"revision_resubmitted");
+  o.status="Ditunda";
+  o.followUpStatus="Dipantau";
+  assert.equal(a.api.updateFollowUp("one","reactivate"),true);
+  assert.equal(o.status,"Menunggu keputusan");
+  assert.equal(o.followUpStatus,"Menunggu keputusan");
+  assert.equal(a.api.state.history[0].action,"reactivate");
+});
+
+test("T30 invalid follow-up states and actions are rejected safely",()=>{
+  const a=app(valid);
+  assert.equal(a.api.updateFollowUp("missing","start"),false);
+  assert.equal(a.api.updateFollowUp("one","complete"),false);
+  const invalid=JSON.parse(JSON.stringify(valid));
+  invalid.opps[0].followUpStatus="Status Asing";
+  assert.throws(()=>a.api.cleanState(invalid),/Status tindak lanjut tidak dikenal/);
 });
