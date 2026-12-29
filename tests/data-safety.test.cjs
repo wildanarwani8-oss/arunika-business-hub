@@ -26,10 +26,11 @@ function app(initial, options={}) {
     setItem(k,v) { if(options.failSet===k || options.failSet==="*" || (k===KEY&&options.failRollback&&options.primaryWritten)) throw Error("quota"); data.set(k,String(v)); if(k===KEY)options.primaryWritten=true; },
     removeItem(k) { data.delete(k); }
   };
-  const context = {DOMAINS,localStorage:storage,JSON,Date,Number,String,Array,Object,Set,Error,Math,RegExp,console,render(){},document:{querySelector(){return {textContent:"",classList:{toggle(){}}};},querySelectorAll(){return [];} }};
+  const statusElement={textContent:"",classList:{toggle(){}}};
+  const context = {DOMAINS,localStorage:storage,JSON,Date,Number,String,Array,Object,Set,Error,Math,RegExp,console,render(){},document:{querySelector(selector){return selector==="#dataStatus"?statusElement:{textContent:"",classList:{toggle(){}}};},querySelectorAll(){return [];} }};
   vm.createContext(context);
   vm.runInContext(core + '\n;globalThis.api={loadResult,get state(){return state},set state(v){state=v},get safeMode(){return safeMode},get lastGoodState(){return lastGoodState},cleanState,createRecoveryBackup,save,getDomainMetrics,getCrossDomainMetrics,updateFollowUp,getKeys(){return {KEY,RECOVERY_KEY,CORRUPT_RAW_KEY}},getRaw(k){return localStorage.getItem(k)}};', context);
-  return {api:context.api,data};
+  return {api:context.api,data,statusElement};
 }
 
 test("T01 VALID: data lama yang sah dibaca",()=>{const a=app(valid);assert.equal(a.api.loadResult.mode,"VALID");assert.equal(a.api.state.opps.length,1)});
@@ -320,6 +321,9 @@ test("T41 failed rollback is surfaced without claiming storage was restored",()=
   assert.notEqual(a.data.get(KEY),original,"failed rollback must not be reported as restored bytes");
   assert.match(html,/Rollback penyimpanan juga gagal:/);
   assert.match(html,/Jangan tutup halaman sebelum mengekspor data yang masih tersedia/);
+  assert.match(a.statusElement.textContent,/pemulihan otomatis juga gagal/i);
+  assert.match(a.statusElement.textContent,/belum dapat dipastikan/i);
+  assert.doesNotMatch(a.statusElement.textContent,/data terakhir yang valid dipertahankan/i);
 });
 
 test("T42 import handler validates and backs up before replacing state, then saves without a second backup",()=>{
