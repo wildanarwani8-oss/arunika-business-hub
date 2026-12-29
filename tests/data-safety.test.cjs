@@ -81,7 +81,7 @@ test("T21 Safe Mode disables Founder Decision actions",()=>{
 
 test("T22 Safe Mode remains active after each re-render",()=>{
   const safeStart=html.indexOf("function applySafeModeUI(){");
-  const safeEnd=html.indexOf("\n }",safeStart);
+  const safeEnd=html.indexOf("function rupiah(",safeStart);
   assert.ok(safeStart>=0&&safeEnd>safeStart,"actual Safe Mode UI function must exist");
   const safeSource=html.slice(safeStart,safeEnd+3);
   const formControls=[{disabled:false},{disabled:false}];
