@@ -80,8 +80,10 @@ test("T21 Safe Mode disables Founder Decision actions",()=>{
 
 
 test("T22 Safe Mode remains active after each re-render",()=>{
-  const match=html.match(/function applySafeModeUI\(\)\{[\s\S]*?\n \}/);
-  assert.ok(match,"actual Safe Mode UI function must exist");
+  const safeStart=html.indexOf("function applySafeModeUI(){");
+  const safeEnd=html.indexOf("\n }",safeStart);
+  assert.ok(safeStart>=0&&safeEnd>safeStart,"actual Safe Mode UI function must exist");
+  const safeSource=html.slice(safeStart,safeEnd+3);
   const formControls=[{disabled:false},{disabled:false}];
   let actionControls=[];
   const banner={textContent:"",classList:{toggle(){}}};
@@ -98,7 +100,7 @@ test("T22 Safe Mode remains active after each re-render",()=>{
     applySafeModeUI:null
   };
   vm.createContext(context);
-  vm.runInContext(match[0]+";globalThis.applySafeModeUI=applySafeModeUI;",context);
+  vm.runInContext(safeSource+";globalThis.applySafeModeUI=applySafeModeUI;",context);
   const wrapper=html.match(/const oldRenderDomains=render;render=function\(\)\{oldRenderDomains\(\);originalDomainCards\(\);applySafeModeUI\(\)\};/);
   assert.ok(wrapper,"render wrapper must reapply Safe Mode after recreating controls");
   vm.runInContext("const oldRenderDomains=render;render=function(){oldRenderDomains();originalDomainCards();applySafeModeUI()};render()",context);
