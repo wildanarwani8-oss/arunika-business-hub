@@ -28,13 +28,21 @@ Standalone, mobile-first Indonesian prototype for ARUNIKA.
 - Ties are sorted by opportunity title (Indonesian locale). The score is a prioritization heuristic, not a financial forecast or automated decision.
 - Does not mutate opportunity records and does not use external AI, APIs, a backend, or paid services.
 
+## Actual Business Realization (v1.2)
+- Records actual revenue and actual cost only after an opportunity is approved and its follow-up status is **Selesai**.
+- Calculates actual surplus as actual revenue minus actual cost, with summary totals and per-domain totals.
+- Keeps estimated revenue/cost/surplus separate and unchanged; actuals are optional and do not affect the v1.1 recommendation score.
+- Legacy opportunities migrate with empty actual fields. Actual revenue and cost must be entered together, each between Rp0 and Rp1 trillion.
+- Realization entries are included in activity history and remain in the existing browser-local JSON backup/export/import flow.
+- No backend, external API, analytics, paid service, or automatic transaction processing is added.
+
 ## Data Safety and Regression Tests
 - Safe Loading distinguishes EMPTY, VALID, CORRUPT, and UNAVAILABLE; corrupt or inaccessible storage never silently falls back to normal seed operation.
 - Safe Mode prevents ordinary edits while preserving the raw corrupt payload for export when readable.
 - Import and reset create a separate local recovery backup or quarantine the raw corrupt payload, then verify the stored copy before continuing.
 - Imports reject unknown or missing opportunity statuses; only legacy defaults for missing priority (`medium`) and target date (`empty`) are retained.
 - Saves validate the candidate, preserve the prior valid data, write, read back, and validate again before reporting success.
-- The complete automated regression suite currently contains T01-T48, covering data safety/recovery, dashboard and Founder decisions, navigation and domain metrics, follow-up lifecycle, cross-domain reporting, and activity history.
+- The complete automated regression suite currently contains T01-T54, covering data safety/recovery, dashboard and Founder decisions, navigation and domain metrics, follow-up lifecycle, cross-domain reporting, and activity history.
 
 ## Run
 Open the repository-root `index.html` in a modern browser, or serve the repository root as a static website (for example, `python -m http.server 8000` from the repository root).

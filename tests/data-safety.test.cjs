@@ -27,9 +27,9 @@ function app(initial, options={}) {
     removeItem(k) { data.delete(k); }
   };
   const statusElement={textContent:"",classList:{toggle(){}}};
-  const context = {DOMAINS,localStorage:storage,JSON,Date,Number,String,Array,Object,Set,Error,Math,RegExp,console,render(){},document:{querySelector(selector){return selector==="#dataStatus"?statusElement:{textContent:"",classList:{toggle(){}}};},querySelectorAll(){return [];} }};
+  const context = {DOMAINS,localStorage:storage,JSON,Date,Number,String,Array,Object,Set,Error,Math,RegExp,console,log(){},render(){},document:{querySelector(selector){return selector==="#dataStatus"?statusElement:{textContent:"",classList:{toggle(){}}};},querySelectorAll(){return [];} }};
   vm.createContext(context);
-  vm.runInContext(core + '\n;globalThis.api={loadResult,get state(){return state},set state(v){state=v},get safeMode(){return safeMode},get lastGoodState(){return lastGoodState},cleanState,createRecoveryBackup,save,getDomainMetrics,getCrossDomainMetrics,getIntelligenceRecommendations,updateFollowUp,getKeys(){return {KEY,RECOVERY_KEY,CORRUPT_RAW_KEY}},getRaw(k){return localStorage.getItem(k)}};', context);
+  vm.runInContext(core + '\n;globalThis.api={loadResult,get state(){return state},set state(v){state=v},get safeMode(){return safeMode},get lastGoodState(){return lastGoodState},cleanState,createRecoveryBackup,save,getDomainMetrics,getCrossDomainMetrics,getIntelligenceRecommendations,updateFollowUp,getRealizationMetrics,updateActualRealization,getKeys(){return {KEY,RECOVERY_KEY,CORRUPT_RAW_KEY}},getRaw(k){return localStorage.getItem(k)}};', context);
   return {api:context.api,data,statusElement};
 }
 
@@ -346,3 +346,32 @@ test("T46 intelligence changes its next action when opportunity status changes",
 
 test("T47 completed approved opportunities are excluded from active recommendations",()=>{const a=app({opps:[],history:[]});const items=[{id:"done",title:"Pekerjaan selesai",domain:"Digital Learning",revenue:500,cost:100,priority:"high",dueDate:"2026-12-20",status:"Disetujui",followUpStatus:"Selesai"},{id:"active",title:"Pekerjaan aktif",domain:"Creator Commerce",revenue:500,cost:100,priority:"medium",dueDate:"2026-12-29",status:"Disetujui",followUpStatus:"Berjalan"}];const result=a.api.getIntelligenceRecommendations(items,"2026-12-29");assert.deepEqual(result.map(item=>item.id),["active"]);assert.equal(items[0].followUpStatus,"Selesai")});
 test("T48 only completed approved work is excluded, while other statuses remain eligible",()=>{const a=app({opps:[],history:[]});const items=[{id:"deferred",title:"Ditunda",domain:"Digital Learning",revenue:100,cost:20,priority:"low",dueDate:"",status:"Ditunda",followUpStatus:"Dipantau"},{id:"approved",title:"Siap mulai",domain:"Creator Commerce",revenue:100,cost:20,priority:"medium",dueDate:"",status:"Disetujui",followUpStatus:"Siap dimulai"}];const result=a.api.getIntelligenceRecommendations(items,"2026-12-29");assert.deepEqual(result.map(item=>item.id),["approved","deferred"])});
+
+
+test("T49 legacy opportunities migrate with empty actual realization fields",()=>{
+ const a=app(valid);const o=a.api.cleanState(valid).opps[0];assert.equal(o.actualRevenue,null);assert.equal(o.actualCost,null);
+});
+test("T50 valid actual revenue and cost are accepted only as a completed approved pair",()=>{
+ const a=app(valid);const data=JSON.parse(JSON.stringify(valid));data.opps[0].status="Disetujui";data.opps[0].followUpStatus="Selesai";data.opps[0].actualRevenue=150;data.opps[0].actualCost=45;
+ const o=a.api.cleanState(data).opps[0];assert.equal(o.actualRevenue,150);assert.equal(o.actualCost,45);
+});
+test("T51 partial, negative, excessive, and non-finite actual values are rejected",()=>{
+ const a=app(valid);const partial=JSON.parse(JSON.stringify(valid));partial.opps[0].actualRevenue=100;partial.opps[0].status="Disetujui";partial.opps[0].followUpStatus="Selesai";assert.throws(()=>a.api.cleanState(partial),/Realisasi/);
+ const negative=JSON.parse(JSON.stringify(partial));negative.opps[0].actualCost=-1;assert.throws(()=>a.api.cleanState(negative),/Realisasi/);
+ const excessive=JSON.parse(JSON.stringify(partial));excessive.opps[0].actualRevenue=1e12+1;excessive.opps[0].actualCost=1;assert.throws(()=>a.api.cleanState(excessive),/Realisasi/);
+ const blank=JSON.parse(JSON.stringify(partial));blank.opps[0].actualRevenue="";blank.opps[0].actualCost="";assert.throws(()=>a.api.cleanState(blank),/Realisasi/);
+ const nonFinite=JSON.parse(JSON.stringify(partial));nonFinite.opps[0].actualRevenue="Infinity";assert.throws(()=>a.api.cleanState(nonFinite),/Realisasi/);
+});
+test("T52 actual realization is rejected unless approved work is completed",()=>{
+ const a=app(valid);const data=JSON.parse(JSON.stringify(valid));data.opps[0].actualRevenue=100;data.opps[0].actualCost=20;assert.throws(()=>a.api.cleanState(data),/hanya boleh dicatat/);
+});
+test("T53 realization metrics sum only completed records with actual values",()=>{
+ const a=app({opps:[],history:[]});const items=[
+  {status:"Disetujui",followUpStatus:"Selesai",actualRevenue:300,actualCost:100,domain:"Digital Learning"},
+  {status:"Disetujui",followUpStatus:"Berjalan",actualRevenue:null,actualCost:null,domain:"Digital Learning"},
+  {status:"Disetujui",followUpStatus:"Selesai",actualRevenue:null,actualCost:null,domain:"Creator Commerce"}
+ ];assert.deepEqual(JSON.parse(JSON.stringify(a.api.getRealizationMetrics(items))),{count:1,revenue:300,cost:100,surplus:200});
+});
+test("T54 actual realization update validates completion and accepts zero values",()=>{
+ const a=app(valid);const o=a.api.state.opps[0];assert.equal(a.api.updateActualRealization("one",10,5),false);o.status="Disetujui";o.followUpStatus="Selesai";assert.equal(a.api.updateActualRealization("one",0,0),true);assert.equal(o.actualRevenue,0);assert.equal(o.actualCost,0);assert.equal(a.api.updateActualRealization("one","",0),false);
+});
