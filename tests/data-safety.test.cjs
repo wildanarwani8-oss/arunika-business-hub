@@ -359,6 +359,8 @@ test("T51 partial, negative, excessive, and non-finite actual values are rejecte
  const a=app(valid);const partial=JSON.parse(JSON.stringify(valid));partial.opps[0].actualRevenue=100;partial.opps[0].status="Disetujui";partial.opps[0].followUpStatus="Selesai";assert.throws(()=>a.api.cleanState(partial),/Realisasi/);
  const negative=JSON.parse(JSON.stringify(partial));negative.opps[0].actualCost=-1;assert.throws(()=>a.api.cleanState(negative),/Realisasi/);
  const excessive=JSON.parse(JSON.stringify(partial));excessive.opps[0].actualRevenue=1e12+1;excessive.opps[0].actualCost=1;assert.throws(()=>a.api.cleanState(excessive),/Realisasi/);
+ const blank=JSON.parse(JSON.stringify(partial));blank.opps[0].actualRevenue="";blank.opps[0].actualCost="";assert.throws(()=>a.api.cleanState(blank),/Realisasi/);
+ const nonFinite=JSON.parse(JSON.stringify(partial));nonFinite.opps[0].actualRevenue="Infinity";assert.throws(()=>a.api.cleanState(nonFinite),/Realisasi/);
 });
 test("T52 actual realization is rejected unless approved work is completed",()=>{
  const a=app(valid);const data=JSON.parse(JSON.stringify(valid));data.opps[0].actualRevenue=100;data.opps[0].actualCost=20;assert.throws(()=>a.api.cleanState(data),/hanya boleh dicatat/);
