@@ -5,6 +5,7 @@ const vm = require("node:vm");
 
 const html = fs.readFileSync("index.html", "utf8");
 const businessLogicSource = fs.readFileSync("js/business-logic.js", "utf8");
+const storageAdapterSource = fs.readFileSync("js/storage-adapter.js", "utf8");
 const start = html.indexOf('const KEY="arunika-business-hub-v031"');
 const end = html.indexOf("function rupiah", start);
 assert.ok(start >= 0 && end > start, "Data safety core must exist");
@@ -30,7 +31,7 @@ function app(initial, options={}) {
   const statusElement={textContent:"",classList:{toggle(){}}};
   const context = {DOMAINS,localStorage:storage,JSON,Date,Number,String,Array,Object,Set,Error,Math,RegExp,console,log(){},render(){},document:{querySelector(selector){return selector==="#dataStatus"?statusElement:{textContent:"",classList:{toggle(){}}};},querySelectorAll(){return [];} }};
   vm.createContext(context);
-  vm.runInContext(businessLogicSource + '\n' + core + '\n;globalThis.api={loadResult,get state(){return state},set state(v){state=v},get safeMode(){return safeMode},get lastGoodState(){return lastGoodState},cleanState,createRecoveryBackup,save,getDomainMetrics,getCrossDomainMetrics,getIntelligenceRecommendations,updateFollowUp,getRealizationMetrics,updateActualRealization,getKeys(){return {KEY,RECOVERY_KEY,CORRUPT_RAW_KEY}},getRaw(k){return localStorage.getItem(k)},businessLogic:ArunikaBusinessLogic};', context);
+  vm.runInContext(storageAdapterSource + '\n' + businessLogicSource + '\nconst storageAdapter=ArunikaStorageAdapter.createBrowserStorageAdapter(localStorage);\n' + core + '\n;globalThis.api={loadResult,get state(){return state},set state(v){state=v},get safeMode(){return safeMode},get lastGoodState(){return lastGoodState},cleanState,createRecoveryBackup,save,getDomainMetrics,getCrossDomainMetrics,getIntelligenceRecommendations,updateFollowUp,getRealizationMetrics,updateActualRealization,getKeys(){return {KEY,RECOVERY_KEY,CORRUPT_RAW_KEY}},getRaw(k){return storageAdapter.read(k)},storageAdapter,businessLogic:ArunikaBusinessLogic};', context);
   return {api:context.api,data,statusElement};
 }
 
@@ -469,3 +470,49 @@ test("T68 follow-up transition validates state and records history",()=>{const a
 test("T69 realization command validates completion and accepts zero",()=>{const a=app(valid),s={opps:[{...valid.opps[0],status:"Disetujui",followUpStatus:"Selesai"}],history:[]};assert.equal(a.api.businessLogic.applyActualRealization(s,"one",0,0),true);assert.equal(s.opps[0].actualRevenue,0);assert.equal(a.api.businessLogic.applyActualRealization(s,"one","",0),false)});
 test("T70 Founder decision command owns approve, defer, and revision transitions",()=>{const a=app(valid),s={opps:[{...valid.opps[0]}],history:[]};assert.equal(a.api.businessLogic.applyFounderDecision(s,"one","revise","Catatan wajib","2027-01-01T00:00:00.000Z"),true);assert.equal(s.opps[0].status,"Perlu revisi");assert.equal(s.history[0].action,"revise");assert.equal(a.api.businessLogic.applyFounderDecision(s,"one","approve","","2027-01-01T00:00:00.000Z"),true);assert.equal(s.opps[0].status,"Disetujui")});
 test("T71 business module loads before the application controller",()=>{assert.match(html,/script src="js\/business-logic\.js"><\/script>\s*<script>/);assert.match(html,/ArunikaBusinessLogic\.applyFounderDecision/)});
+
+
+test("T72 browser adapter exposes read, write, remove, and status contracts",()=>{
+ const a=app();assert.equal(a.api.storageAdapter.kind,"browser-local-storage");
+ assert.equal(a.api.storageAdapter.write("adapter-test","value"),true);
+ assert.equal(a.api.storageAdapter.read("adapter-test"),"value");
+ assert.deepEqual(JSON.parse(JSON.stringify(a.api.storageAdapter.getStatus())),{available:true,kind:"browser-local-storage"});
+ assert.equal(a.api.storageAdapter.remove("adapter-test"),true);
+ assert.equal(a.api.storageAdapter.read("adapter-test"),null);
+});
+test("T73 adapter reports unavailable storage without throwing from status check",()=>{
+ const a=app(undefined,{failGet:true});const status=a.api.storageAdapter.getStatus();
+ assert.equal(status.available,false);assert.equal(status.kind,"browser-local-storage");
+});
+test("T74 adapter rejects an incomplete storage implementation",()=>{
+ const context={globalThis:{}};vm.createContext(context);vm.runInContext(storageAdapterSource,context);
+ assert.throws(()=>context.globalThis.ArunikaStorageAdapter.createBrowserStorageAdapter({getItem(){return null}}),/Browser Storage API tidak tersedia/);
+});
+test("T75 application persistence core has no direct localStorage method coupling",()=>{
+ const start=html.indexOf('const KEY="arunika-business-hub-v031"'),end=html.indexOf("function rupiah",start);
+ const dataCore=html.slice(start,end);
+ assert.doesNotMatch(dataCore,/localStorage\.(getItem|setItem|removeItem)/);
+ assert.match(dataCore,/storageAdapter\.read\(/);assert.match(dataCore,/storageAdapter\.write\(/);
+});
+test("T76 recovery backup and corrupt-data quarantine remain adapter-backed",()=>{
+ const a=app("{broken");assert.equal(a.api.createRecoveryBackup(),true);
+ assert.equal(a.api.storageAdapter.read(CORRUPT_RAW_KEY),"{broken");
+});
+test("T77 backup failure through adapter prevents primary save",()=>{
+ const a=app(valid,{failSet:RECOVERY_KEY});a.api.state={opps:[],history:[]};
+ assert.equal(a.api.save(),false);assert.equal(a.api.storageAdapter.read(KEY),JSON.stringify(valid));
+});
+test("T78 primary write failure still preserves last valid bytes through adapter",()=>{
+ const a=app(valid,{failSet:KEY});const before=a.api.storageAdapter.read(KEY);
+ a.api.state={opps:[],history:[]};assert.equal(a.api.save(),false);
+ assert.equal(a.api.storageAdapter.read(KEY),before);
+});
+test("T79 schema migration backup and primary verification use the adapter",()=>{
+ const legacy={opps:JSON.parse(JSON.stringify(valid.opps)),history:JSON.parse(JSON.stringify(valid.history))};
+ const a=app(legacy);assert.equal(JSON.parse(a.api.storageAdapter.read(KEY)).schemaVersion,1);
+ assert.equal(JSON.parse(a.api.storageAdapter.read(RECOVERY_KEY)).schemaVersion,undefined);
+});
+test("T80 storage adapter script loads before business logic and app controller",()=>{
+ assert.match(html,/script src="js\/storage-adapter\.js"><\/script>\s*<script src="js\/business-logic\.js"><\/script>/);
+ assert.match(html,/ArunikaStorageAdapter\.createBrowserStorageAdapter\(localStorage\)/);
+});
