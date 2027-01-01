@@ -532,17 +532,21 @@ test("T81 integration contract exposes stable module identity and capabilities",
  const a=app(),info=a.api.integrationContract.getModuleInfo();
  assert.equal(info.id,"arunika-business-hub");assert.equal(info.contractVersion,"1.0.0");
  assert.equal(info.standaloneSupported,true);assert.equal(info.hostAuthenticationRequired,true);
- assert.ok(info.capabilities.includes("decision:submit"));
+ assert.ok(info.capabilities.includes("arunika:decision:submit"));
+ assert.ok(info.capabilities.includes("arunika:dashboard:read"));
+ assert.ok(info.capabilities.includes("arunika:opportunities:read"));
+ assert.ok(info.capabilities.includes("arunika:reports:read"));
+ assert.ok(info.capabilities.includes("arunika:module:shutdown"));
 });
 test("T82 host initialization requires explicit host identity and authorization callback",async()=>{
  const a=app(),mod=hostModule(a);
  assert.equal((await mod.initialize({})).code,"INVALID_HOST_CONTEXT");
  const denied=hostModule(a);
- assert.equal((await denied.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async()=>false})).code,"FORBIDDEN");
+ assert.equal((await denied.initialize({hostId:"renaissance",hostVersion:"1.0",supportedContractVersions:["1.0.0"],authorize:async()=>false})).code,"FORBIDDEN");
 });
 test("T83 every host read operation requests its own permission",async()=>{
  const a=app(valid),calls=[],mod=hostModule(a);
- const initialized=await mod.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async permission=>{calls.push(permission);return true}});
+ const initialized=await mod.initialize({hostId:"renaissance",hostVersion:"1.0",supportedContractVersions:["1.0.0"],authorize:async permission=>{calls.push(permission);return true}});
  assert.equal(initialized.ok,true);
  assert.equal((await mod.getDashboard()).ok,true);
  assert.equal((await mod.getOpportunities()).ok,true);
@@ -551,19 +555,19 @@ test("T83 every host read operation requests its own permission",async()=>{
 });
 test("T84 denied host permission blocks the requested read",async()=>{
  const a=app(valid),mod=hostModule(a);
- await mod.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async permission=>permission==="arunika:initialize"});
+ await mod.initialize({hostId:"renaissance",hostVersion:"1.0",supportedContractVersions:["1.0.0"],authorize:async permission=>permission==="arunika:initialize"});
  const result=await mod.getOpportunities();
  assert.equal(result.ok,false);assert.equal(result.code,"FORBIDDEN");
 });
 test("T85 opportunity reads return defensive copies",async()=>{
  const a=app(valid),mod=hostModule(a);
- await mod.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async()=>true});
+ await mod.initialize({hostId:"renaissance",hostVersion:"1.0",supportedContractVersions:["1.0.0"],authorize:async()=>true});
  const result=await mod.getOpportunities();result.data[0].title="diubah dari host";
  assert.equal(a.api.state.opps[0].title,"Peluang uji");
 });
 test("T86 submitDecision rechecks host permission and persists valid Founder decision",async()=>{
  const a=app(valid),calls=[],mod=hostModule(a);
- await mod.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async permission=>{calls.push(permission);return true}});
+ await mod.initialize({hostId:"renaissance",hostVersion:"1.0",supportedContractVersions:["1.0.0"],authorize:async permission=>{calls.push(permission);return true}});
  const result=await mod.submitDecision({opportunityId:"one",action:"approve"});
  assert.equal(result.ok,true);assert.equal(result.data.status,"Disetujui");
  assert.equal(JSON.parse(a.api.getRaw(KEY)).opps[0].status,"Disetujui");
@@ -571,22 +575,22 @@ test("T86 submitDecision rechecks host permission and persists valid Founder dec
 });
 test("T87 host decision is blocked while application is in Safe Mode",async()=>{
  const a=app("{broken"),mod=hostModule(a);
- await mod.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async()=>true});
+ await mod.initialize({hostId:"renaissance",hostVersion:"1.0",supportedContractVersions:["1.0.0"],authorize:async()=>true});
  const result=await mod.submitDecision({opportunityId:"one",action:"approve"});
  assert.equal(result.ok,false);assert.equal(result.code,"SAFE_MODE");
 });
 test("T88 shutdown requires host authorization and disables subsequent calls",async()=>{
  const a=app(valid),mod=hostModule(a);
- await mod.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async permission=>permission!=="arunika:module:shutdown"});
+ await mod.initialize({hostId:"renaissance",hostVersion:"1.0",supportedContractVersions:["1.0.0"],authorize:async permission=>permission!=="arunika:module:shutdown"});
  assert.equal((await mod.shutdown()).code,"FORBIDDEN");
  const allowed=hostModule(a);
- await allowed.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async()=>true});
+ await allowed.initialize({hostId:"renaissance",hostVersion:"1.0",supportedContractVersions:["1.0.0"],authorize:async()=>true});
  assert.equal((await allowed.shutdown()).ok,true);
  assert.equal((await allowed.getDashboard()).code,"NOT_INITIALIZED");
 });
 test("T89 invalid host decisions are rejected before business-state mutation",async()=>{
  const a=app(valid),mod=hostModule(a),before=JSON.stringify(a.api.state);
- await mod.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async()=>true});
+ await mod.initialize({hostId:"renaissance",hostVersion:"1.0",supportedContractVersions:["1.0.0"],authorize:async()=>true});
  const result=await mod.submitDecision({opportunityId:"one",action:"delete"});
  assert.equal(result.code,"INVALID_REQUEST");assert.equal(JSON.stringify(a.api.state),before);
 });
@@ -617,7 +621,7 @@ test("T92 schema version and legacy domain compatibility survive save and reload
 });
 test("T93 host dashboard aggregates totals without mutating business records",async()=>{
  const a=app(valid),mod=hostModule(a),before=JSON.stringify(a.api.state);
- await mod.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async()=>true});
+ await mod.initialize({hostId:"renaissance",hostVersion:"1.0",supportedContractVersions:["1.0.0"],authorize:async()=>true});
  const result=await mod.getDashboard();
  assert.equal(result.ok,true);
  assert.equal(result.data.totalOpportunities,1);
@@ -627,21 +631,21 @@ test("T93 host dashboard aggregates totals without mutating business records",as
 });
 test("T94 host initialization requires literal boolean true, not truthy claims",async()=>{
  const a=app(),mod=hostModule(a);
- const result=await mod.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async()=>"true"});
+ const result=await mod.initialize({hostId:"renaissance",hostVersion:"1.0",supportedContractVersions:["1.0.0"],authorize:async()=>"true"});
  assert.equal(result.ok,false);
  assert.equal(result.code,"FORBIDDEN");
  assert.equal((await mod.getDashboard()).code,"NOT_INITIALIZED");
 });
 test("T95 authorization callback failures fail closed on subsequent operations",async()=>{
  const a=app(valid),mod=hostModule(a);
- await mod.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async permission=>permission==="arunika:initialize"});
+ await mod.initialize({hostId:"renaissance",hostVersion:"1.0",supportedContractVersions:["1.0.0"],authorize:async permission=>permission==="arunika:initialize"});
  const result=await mod.getReports();
  assert.equal(result.ok,false);
  assert.equal(result.code,"FORBIDDEN");
 });
 test("T96 host reports cover all four domains and actual realization",async()=>{
  const a=app(valid),mod=hostModule(a);
- await mod.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async()=>true});
+ await mod.initialize({hostId:"renaissance",hostVersion:"1.0",supportedContractVersions:["1.0.0"],authorize:async()=>true});
  const result=await mod.getReports();
  assert.equal(result.ok,true);
  assert.equal(result.data.domains.length,4);
@@ -650,7 +654,7 @@ test("T96 host reports cover all four domains and actual realization",async()=>{
 });
 test("T97 denied shutdown leaves the initialized module usable",async()=>{
  const a=app(valid),mod=hostModule(a);
- await mod.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async permission=>permission!=="arunika:module:shutdown"});
+ await mod.initialize({hostId:"renaissance",hostVersion:"1.0",supportedContractVersions:["1.0.0"],authorize:async permission=>permission!=="arunika:module:shutdown"});
  assert.equal((await mod.shutdown()).code,"FORBIDDEN");
  assert.equal((await mod.getDashboard()).ok,true);
 });
@@ -670,4 +674,26 @@ test("T100 all v1.3 runtime modules referenced by the page exist",()=>{
  for(const path of ["js/storage-adapter.js","js/business-logic.js","js/integration-contract.js"])assert.equal(fs.existsSync(path),true,path+" must exist");
  assert.ok(html.indexOf('script src="js/storage-adapter.js"></script>')<html.indexOf('script src="js/business-logic.js"></script>'));
  assert.ok(html.indexOf('script src="js/business-logic.js"></script>')<html.indexOf('script src="js/integration-contract.js"></script>'));
+});
+test("T101 host initialization requires explicit support for the module contract version",async()=>{
+ const a=app(),calls=[],mod=hostModule(a);
+ const result=await mod.initialize({hostId:"renaissance",hostVersion:"1.0",supportedContractVersions:["0.9.0"],authorize:async permission=>{calls.push(permission);return true}});
+ assert.equal(result.ok,false);assert.equal(result.code,"INCOMPATIBLE_HOST");
+ assert.deepEqual(calls,[]);
+ assert.equal((await mod.getDashboard()).code,"NOT_INITIALIZED");
+});
+test("T102 host initialization accepts an explicitly supported exact contract version",async()=>{
+ const a=app(),mod=hostModule(a);
+ const result=await mod.initialize({hostId:"renaissance",hostVersion:"1.0",supportedContractVersions:["0.9.0","1.0.0"],authorize:async()=>true});
+ assert.equal(result.ok,true);assert.equal(result.data.contractVersion,"1.0.0");
+});
+test("T103 authorization callback exceptions fail closed during initialization and later operations",async()=>{
+ const a=app(),denied=hostModule(a);
+ const failed=await denied.initialize({hostId:"renaissance",hostVersion:"1.0",supportedContractVersions:["1.0.0"],authorize:async()=>{throw Error("host offline")}});
+ assert.equal(failed.ok,false);assert.equal(failed.code,"AUTHORIZATION_UNAVAILABLE");
+ assert.equal((await denied.getDashboard()).code,"NOT_INITIALIZED");
+ const mod=hostModule(a);let calls=0;
+ await mod.initialize({hostId:"renaissance",hostVersion:"1.0",supportedContractVersions:["1.0.0"],authorize:async()=>{calls++;return calls===1}});
+ const read=await mod.getReports();
+ assert.equal(read.ok,false);assert.equal(read.code,"AUTHORIZATION_UNAVAILABLE");
 });
