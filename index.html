@@ -25,19 +25,24 @@ button.metric-link{width:100%;text-align:left;border:1px solid var(--line);borde
 <section id="keputusan" class="view hidden"><div class="section"><h2>Menunggu keputusan Founder</h2><div id="founderPending" class="stack"></div></div><div class="section"><h2>Perlu tindak lanjut revisi</h2><div id="founderRevisions" class="stack"></div></div></section><section id="riwayat" class="view hidden"><div class="card stack"><h2>Riwayat aktivitas</h2><p class="muted">Catatan aktivitas terbaru, maksimal 100 entri. Riwayat lama tetap dapat dibaca.</p><div class="grid" id="historyMetrics"></div><div class="formgrid"><div class="field"><label for="historySearch">Cari aktivitas</label><input id="historySearch" type="search" placeholder="Cari nama peluang atau aktivitas..."></div><div class="field"><label for="historyType">Jenis aktivitas</label><select id="historyType"><option value="">Semua aktivitas</option><option value="create">Peluang dibuat</option><option value="edit">Peluang diedit</option><option value="delete">Peluang dihapus</option><option value="decision">Keputusan Founder</option><option value="followup">Tindak lanjut</option><option value="legacy">Riwayat lama/lainnya</option></select></div></div><div id="historyResultCount" class="muted" aria-live="polite"></div><div id="history"></div></div></section>
 <section id="data" class="view hidden"><div class="card stack"><h2>Data & cadangan</h2><p class="muted">Data demo disimpan di browser perangkat ini. Ekspor JSON untuk membuat cadangan sebelum pindah perangkat atau browser.</p><div class="actions"><button class="btn primary" id="export">Ekspor JSON</button><label class="btn" for="importFile">Impor JSON</label><input class="hidden" id="importFile" type="file" accept="application/json"><button class="btn" id="reset">Reset data demo</button></div><div id="dataStatus" class="notice">Penyimpanan lokal browser aktif bila browser mengizinkan.</div><button class="btn hidden" id="exportRaw" type="button">Ekspor data mentah</button></div></section>
 <dialog id="editDialog" style="border:0;border-radius:16px;padding:20px;width:min(92vw,520px)"><form id="editForm" class="stack"><h2>Edit peluang bisnis</h2><input type="hidden" id="editId"><div class="field"><label for="editTitle">Nama peluang</label><input id="editTitle" maxlength="120" required></div><div class="field"><label for="editRevenue">Estimasi pendapatan (Rp)</label><input id="editRevenue" type="number" min="0" max="1000000000000" required></div><div class="field"><label for="editCost">Estimasi biaya (Rp)</label><input id="editCost" type="number" min="0" max="1000000000000" required></div><div class="field"><label for="editPriority">Prioritas</label><select id="editPriority"><option value="high">Tinggi</option><option value="medium">Sedang</option><option value="low">Rendah</option></select></div><div class="field"><label for="editDueDate">Target tanggal (opsional)</label><input id="editDueDate" type="date"></div><div class="field"><label for="editNote">Catatan</label><textarea id="editNote" maxlength="1000"></textarea></div><div class="actions"><button class="btn primary" type="submit">Simpan perubahan</button><button class="btn" type="button" id="cancelEdit">Batal</button></div></form></dialog>
-<footer>ARUNIKA Business Hub v1.2 · Prototipe simulasi · Tidak terhubung ke AINUN CORE asli</footer>
+<footer>ARUNIKA Business Hub v1.3 · Prototipe simulasi · Tidak terhubung ke AINUN CORE asli</footer>
 </main>
+<script src="js/storage-adapter.js"></script>
+<script src="js/business-logic.js"></script>
+<script src="js/integration-contract.js"></script>
 <script>
 const DOMAINS=[
-{name:"Creative Content Services",desc:"Produksi konten kreatif untuk UMKM dan brand.",tip:"Mulai dari satu paket konten sederhana dengan ruang lingkup dan revisi yang jelas."},
-{name:"Digital Learning",desc:"Kelas, modul, dan program pembelajaran.",tip:"Uji satu kelas mini dengan materi ringkas dan target peserta yang terukur."},
-{name:"Business Intelligence",desc:"Laporan, insight, dan analisis bisnis.",tip:"Mulai dari satu laporan sederhana berbasis data contoh yang mudah dipahami."},
-{name:"Creator Commerce",desc:"Produk digital dan kanal penjualan kreator.",tip:"Validasi satu produk digital dan ukur minat sebelum memperluas katalog."}
+{id:"creative_content",name:"Creative Content Services",desc:"Produksi konten kreatif untuk UMKM dan brand.",tip:"Mulai dari satu paket konten sederhana dengan ruang lingkup dan revisi yang jelas."},
+{id:"digital_learning",name:"Digital Learning",desc:"Kelas, modul, dan program pembelajaran.",tip:"Uji satu kelas mini dengan materi ringkas dan target peserta yang terukur."},
+{id:"business_intelligence",name:"Business Intelligence",desc:"Laporan, insight, dan analisis bisnis.",tip:"Mulai dari satu laporan sederhana berbasis data contoh yang mudah dipahami."},
+{id:"creator_commerce",name:"Creator Commerce",desc:"Produk digital dan kanal penjualan kreator.",tip:"Validasi satu produk digital dan ukur minat sebelum memperluas katalog."}
 ];
+const storageAdapter=ArunikaStorageAdapter.createBrowserStorageAdapter(localStorage);
 const KEY="arunika-business-hub-v031"; // Key lama dipertahankan agar data v0.5.1/v0.6.0 tetap terbaca.
 const RECOVERY_KEY=KEY+"-recovery";
 const CORRUPT_RAW_KEY=KEY+"-corrupt-raw";
-const seed={opps:[],history:[{at:new Date().toISOString(),text:"Business Hub demo siap digunakan."}]};
+const CURRENT_SCHEMA_VERSION=1;
+const seed={schemaVersion:CURRENT_SCHEMA_VERSION,opps:[],history:[{at:new Date().toISOString(),text:"Business Hub demo siap digunakan."}]};
 function validOpportunityTitle(value){const title=String(value||"").trim();return title.length>0&&title.length<=120}
 function validDate(value){if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;const [y,m,d]=value.split("-").map(Number),date=new Date(Date.UTC(y,m-1,d));return date.getUTCFullYear()===y&&date.getUTCMonth()===m-1&&date.getUTCDate()===d}
 function localDate(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")}
@@ -46,15 +51,16 @@ function priorityLabel(p){return ({high:"Tinggi",medium:"Sedang",low:"Rendah"})[
 function cloneState(value){return JSON.parse(JSON.stringify(value))}
 function cleanState(x){
  if(!x||typeof x!=="object"||Array.isArray(x)||!Array.isArray(x.opps)||!Array.isArray(x.history))throw Error("Struktur data tidak valid");
+ if(x.schemaVersion!==undefined&&x.schemaVersion!==1)throw Error("Versi skema data tidak didukung: "+String(x.schemaVersion));
  if(x.opps.length>500||x.history.length>1000)throw Error("Batas jumlah data terlampaui");
  const domains=DOMAINS.map(d=>d.name),statuses=["Menunggu keputusan","Disetujui","Ditunda","Perlu revisi"],priorities=["high","medium","low"],followUpStatuses=["Menunggu keputusan","Siap dimulai","Berjalan","Selesai","Menunggu revisi","Dipantau"],ids=new Set();
- const opps=x.opps.map(o=>{if(!o||typeof o!=="object"||Array.isArray(o))throw Error("Peluang tidak valid");const title=String(o.title||"").trim(),domain=String(o.domain||""),revenue=Number(o.revenue),cost=Number(o.cost),id=String(o.id||"");if(!/^[a-zA-Z0-9_-]{1,80}$/.test(id)||ids.has(id)||!validOpportunityTitle(title)||!domains.includes(domain)||!Number.isFinite(revenue)||!Number.isFinite(cost)||revenue<0||cost<0||revenue>1e12||cost>1e12)throw Error("Isi peluang tidak valid atau ID duplikat");const priority=o.priority===undefined?"medium":String(o.priority),dueDate=o.dueDate===undefined?"":String(o.dueDate);if(!priorities.includes(priority)||!(dueDate===""||validDate(dueDate)))throw Error("Prioritas atau target tanggal tidak valid");if(!statuses.includes(o.status))throw Error("Status peluang tidak dikenal atau kosong");const followUpStatus=o.followUpStatus===undefined?(o.status==="Disetujui"?"Siap dimulai":o.status==="Perlu revisi"?"Menunggu revisi":o.status==="Ditunda"?"Dipantau":"Menunggu keputusan"):String(o.followUpStatus);if(!followUpStatuses.includes(followUpStatus))throw Error("Status tindak lanjut tidak dikenal");const actualRevenue=o.actualRevenue===undefined||o.actualRevenue===null?null:Number(o.actualRevenue),actualCost=o.actualCost===undefined||o.actualCost===null?null:Number(o.actualCost);if(o.actualRevenue===""||o.actualCost===""||(actualRevenue===null)!==(actualCost===null)||actualRevenue!==null&&(!Number.isFinite(actualRevenue)||!Number.isFinite(actualCost)||actualRevenue<0||actualCost<0||actualRevenue>1e12||actualCost>1e12))throw Error("Realisasi pendapatan dan biaya harus diisi berpasangan dengan nominal 0 sampai 1 triliun");if(actualRevenue!==null&&(o.status!=="Disetujui"||followUpStatus!=="Selesai"))throw Error("Realisasi hanya boleh dicatat untuk pekerjaan disetujui yang sudah selesai");ids.add(id);return {id,title,domain,revenue,cost,actualRevenue,actualCost,priority,dueDate,note:String(o.note||"").slice(0,1000),status:o.status,revision:String(o.revision||"").slice(0,1000),followUpStatus}});
+ const opps=x.opps.map(o=>{if(!o||typeof o!=="object"||Array.isArray(o))throw Error("Peluang tidak valid");const title=String(o.title||"").trim(),domain=String(o.domain||""),domainDefinition=DOMAINS.find(d=>d.name===domain),domainId=o.domainId===undefined?(domainDefinition?domainDefinition.id:""):String(o.domainId),revenue=Number(o.revenue),cost=Number(o.cost),id=String(o.id||"");if(!/^[a-zA-Z0-9_-]{1,80}$/.test(id)||ids.has(id)||!validOpportunityTitle(title)||!domainDefinition||domainId!==domainDefinition.id||!Number.isFinite(revenue)||!Number.isFinite(cost)||revenue<0||cost<0||revenue>1e12||cost>1e12)throw Error("Isi peluang tidak valid, identitas domain tidak cocok, atau ID duplikat");const priority=o.priority===undefined?"medium":String(o.priority),dueDate=o.dueDate===undefined?"":String(o.dueDate);if(!priorities.includes(priority)||!(dueDate===""||validDate(dueDate)))throw Error("Prioritas atau target tanggal tidak valid");if(!statuses.includes(o.status))throw Error("Status peluang tidak dikenal atau kosong");const followUpStatus=o.followUpStatus===undefined?(o.status==="Disetujui"?"Siap dimulai":o.status==="Perlu revisi"?"Menunggu revisi":o.status==="Ditunda"?"Dipantau":"Menunggu keputusan"):String(o.followUpStatus);if(!followUpStatuses.includes(followUpStatus))throw Error("Status tindak lanjut tidak dikenal");const actualRevenue=o.actualRevenue===undefined||o.actualRevenue===null?null:Number(o.actualRevenue),actualCost=o.actualCost===undefined||o.actualCost===null?null:Number(o.actualCost);if(o.actualRevenue===""||o.actualCost===""||(actualRevenue===null)!==(actualCost===null)||actualRevenue!==null&&(!Number.isFinite(actualRevenue)||!Number.isFinite(actualCost)||actualRevenue<0||actualCost<0||actualRevenue>1e12||actualCost>1e12))throw Error("Realisasi pendapatan dan biaya harus diisi berpasangan dengan nominal 0 sampai 1 triliun");if(actualRevenue!==null&&(o.status!=="Disetujui"||followUpStatus!=="Selesai"))throw Error("Realisasi hanya boleh dicatat untuk pekerjaan disetujui yang sudah selesai");ids.add(id);return {id,title,domain,domainId,revenue,cost,actualRevenue,actualCost,priority,dueDate,note:String(o.note||"").slice(0,1000),status:o.status,revision:String(o.revision||"").slice(0,1000),followUpStatus}});
  const history=x.history.map(h=>{if(!h||typeof h!=="object"||Array.isArray(h)||!h.text)throw Error("Riwayat tidak valid");const d=new Date(h.at);if(Number.isNaN(d.getTime()))throw Error("Tanggal riwayat tidak valid");const item={at:d.toISOString(),text:String(h.text).slice(0,500)};if(h.opportunityId!==undefined){const id=String(h.opportunityId);if(!/^[a-zA-Z0-9_-]{1,80}$/.test(id))throw Error("ID peluang riwayat tidak valid");item.opportunityId=id}if(h.opportunityTitle!==undefined)item.opportunityTitle=String(h.opportunityTitle).slice(0,120);if(h.action!==undefined){if(!["approve","revise","defer","followup_start","followup_complete","revision_resubmitted","reactivate","create","edit","delete","realization_recorded"].includes(h.action))throw Error("Aksi riwayat tidak valid");item.action=h.action}if(h.note!==undefined)item.note=String(h.note).slice(0,1000);return item});
- return {opps,history};
+ return {schemaVersion:1,opps,history};
 }
 function load(){
  let raw;
- try{raw=localStorage.getItem(KEY)}catch(e){return {mode:"UNAVAILABLE",state:cloneState(seed),raw:null,error:"Penyimpanan browser tidak dapat diakses"}}
+ try{raw=storageAdapter.read(KEY)}catch(e){return {mode:"UNAVAILABLE",state:cloneState(seed),raw:null,error:"Penyimpanan browser tidak dapat diakses"}}
  if(raw===null)return {mode:"EMPTY",state:cloneState(seed),raw:null};
  try{return {mode:"VALID",state:cleanState(JSON.parse(raw)),raw}}
  catch(e){return {mode:"CORRUPT",state:cloneState(seed),raw,error:e.message||"Data tersimpan rusak"}}
@@ -67,30 +73,54 @@ let rawStoredData=loadResult.raw;
 let lastGoodState=loadResult.mode==="VALID"?cloneState(loadResult.state):(loadResult.mode==="EMPTY"?cloneState(seed):null);
 function createRecoveryBackup(){
  try{
-  const raw=localStorage.getItem(KEY);
-  if(raw===null){const snapshot=JSON.stringify(lastGoodState||seed);localStorage.setItem(RECOVERY_KEY,snapshot);if(localStorage.getItem(RECOVERY_KEY)!==snapshot)throw Error("Verifikasi backup kosong gagal");return true}
+  const raw=storageAdapter.read(KEY);
+  if(raw===null){const snapshot=JSON.stringify(lastGoodState||seed);storageAdapter.write(RECOVERY_KEY,snapshot);if(storageAdapter.read(RECOVERY_KEY)!==snapshot)throw Error("Verifikasi backup kosong gagal");return true}
   let valid;
   try{valid=cleanState(JSON.parse(raw))}
-  catch(validationError){localStorage.setItem(CORRUPT_RAW_KEY,raw);if(localStorage.getItem(CORRUPT_RAW_KEY)!==raw)throw Error("Karantina data rusak gagal");return true}
+  catch(validationError){storageAdapter.write(CORRUPT_RAW_KEY,raw);if(storageAdapter.read(CORRUPT_RAW_KEY)!==raw)throw Error("Karantina data rusak gagal");return true}
   const snapshot=JSON.stringify(valid);
-  localStorage.setItem(RECOVERY_KEY,snapshot);
-  if(localStorage.getItem(RECOVERY_KEY)!==snapshot)throw Error("Verifikasi backup gagal");
+  storageAdapter.write(RECOVERY_KEY,snapshot);
+  if(storageAdapter.read(RECOVERY_KEY)!==snapshot)throw Error("Verifikasi backup gagal");
   return true;
  }catch(e){throw Error("Backup pemulihan gagal: "+(e.message||"penyimpanan tidak tersedia"))}
 }
+function migrateStoredSchema(){
+ if(loadResult.mode!=="VALID"||rawStoredData===null)return;
+ let parsed;
+ try{parsed=JSON.parse(rawStoredData)}catch(e){return}
+ if(parsed.schemaVersion===CURRENT_SCHEMA_VERSION)return;
+ const originalRaw=rawStoredData;
+ try{
+  const migrated=cleanState(parsed);
+  storageAdapter.write(RECOVERY_KEY,originalRaw);
+  if(storageAdapter.read(RECOVERY_KEY)!==originalRaw)throw Error("Verifikasi backup migrasi gagal");
+  const serialized=JSON.stringify(migrated);
+  storageAdapter.write(KEY,serialized);
+  const written=storageAdapter.read(KEY);
+  if(written!==serialized)throw Error("Verifikasi migrasi gagal");
+  state=cleanState(JSON.parse(written));
+  lastGoodState=cloneState(state);
+  rawStoredData=null;
+ }catch(e){
+  try{storageAdapter.write(KEY,originalRaw);if(storageAdapter.read(KEY)!==originalRaw)throw Error("Rollback migrasi gagal")}
+  catch(rollbackError){safeMode=true;safeReason="Migrasi skema gagal dan rollback tidak dapat diverifikasi: "+(rollbackError.message||"penyimpanan tidak tersedia");rawStoredData=originalRaw;return}
+  safeMode=true;safeReason="Migrasi skema gagal; data lama dipertahankan: "+(e.message||"kesalahan penyimpanan");rawStoredData=originalRaw;
+ }
+}
+migrateStoredSchema();
 function save(options={}) {
  const createBackup=options.backup!==false;
- const candidate=cloneState(state),previous=lastGoodState?cloneState(lastGoodState):null;
+ const candidate=cleanState(cloneState(state)),previous=lastGoodState?cloneState(lastGoodState):null;
  let previousRaw=null,previousRawRead=false,primaryWriteAttempted=false;
  try{
   cleanState(candidate);
-  previousRaw=localStorage.getItem(KEY);
+  previousRaw=storageAdapter.read(KEY);
   previousRawRead=true;
   if(createBackup)createRecoveryBackup();
   const serialized=JSON.stringify(candidate);
-  localStorage.setItem(KEY,serialized);
+  storageAdapter.write(KEY,serialized);
   primaryWriteAttempted=true;
-  const written=localStorage.getItem(KEY);
+  const written=storageAdapter.read(KEY);
   if(written!==serialized)throw Error("Verifikasi baca ulang gagal");
   const verified=cleanState(JSON.parse(written));
   state=verified;lastGoodState=cloneState(verified);safeMode=false;safeReason="";rawStoredData=null;
@@ -99,9 +129,9 @@ function save(options={}) {
   let rollbackMessage="";
   if(primaryWriteAttempted&&previousRawRead){
    try{
-    if(previousRaw===null)localStorage.removeItem(KEY);
-    else localStorage.setItem(KEY,previousRaw);
-    if(localStorage.getItem(KEY)!==previousRaw)throw Error("Verifikasi rollback gagal");
+    if(previousRaw===null)storageAdapter.remove(KEY);
+    else storageAdapter.write(KEY,previousRaw);
+    if(storageAdapter.read(KEY)!==previousRaw)throw Error("Verifikasi rollback gagal");
    }catch(rollbackError){rollbackMessage=" Rollback penyimpanan juga gagal: "+(rollbackError.message||"penyimpanan tidak tersedia")+". Jangan tutup halaman sebelum mengekspor data yang masih tersedia."}
   }
   if(previous){state=previous}else{state=cloneState(seed);safeMode=true;safeReason=e.message||"Penyimpanan gagal"}
@@ -115,27 +145,13 @@ function applySafeModeUI(){
  document.querySelectorAll("#opportunities button[data-action],#keputusan button[data-founder-action]").forEach(el=>el.disabled=safeMode);
  const rawButton=document.querySelector("#exportRaw");if(rawButton)rawButton.classList.toggle("hidden",!safeMode||rawStoredData===null);const exportButton=document.querySelector("#export");if(exportButton)exportButton.disabled=safeMode;
 }
-function getDomainMetrics(domain,opportunities){const items=opportunities.filter(o=>o.domain===domain),sum=items.reduce((total,o)=>total+o.revenue,0),cost=items.reduce((total,o)=>total+o.cost,0),approved=items.filter(o=>o.status==="Disetujui");return {total:items.length,pending:items.filter(o=>o.status==="Menunggu keputusan").length,approved:approved.length,revision:items.filter(o=>o.status==="Perlu revisi").length,deferred:items.filter(o=>o.status==="Ditunda").length,revenue:sum,cost,surplus:sum-cost,approvedSurplus:approved.reduce((total,o)=>total+o.revenue-o.cost,0)}}
-function updateFollowUp(id,action){const o=state.opps.find(item=>item.id===id);if(!o)return false;const transitions={start:{status:"Disetujui",from:"Siap dimulai",to:"Berjalan",label:"Tindak lanjut dimulai",historyAction:"followup_start"},complete:{status:"Disetujui",from:"Berjalan",to:"Selesai",label:"Tindak lanjut selesai",historyAction:"followup_complete"},revision_resubmitted:{status:"Perlu revisi",from:"Menunggu revisi",to:"Menunggu keputusan",label:"Revisi dikirim kembali",historyAction:"revision_resubmitted"},reactivate:{status:"Ditunda",from:"Dipantau",to:"Menunggu keputusan",label:"Peluang diaktifkan kembali",historyAction:"reactivate"}};const transition=transitions[action];if(!transition||o.status!==transition.status||o.followUpStatus!==transition.from)return false;o.followUpStatus=transition.to;if(action==="revision_resubmitted"){o.status="Menunggu keputusan";o.revision=""}if(action==="reactivate")o.status="Menunggu keputusan";state.history.unshift({at:new Date().toISOString(),text:transition.label+": "+o.title,opportunityId:o.id,opportunityTitle:o.title,action:transition.historyAction});state.history=state.history.slice(0,100);return true}
-function getCrossDomainMetrics(opportunities){return DOMAINS.map(domain=>{const m=getDomainMetrics(domain.name,opportunities);return {domain:domain.name,total:m.total,active:m.pending+m.revision,approved:m.approved,deferred:m.deferred,revenue:m.revenue,cost:m.cost,surplus:m.surplus,approvedSurplus:m.approvedSurplus}})}
-function getRealizationMetrics(opportunities){const realized=(Array.isArray(opportunities)?opportunities:[]).filter(o=>o&&o.status==="Disetujui"&&o.followUpStatus==="Selesai"&&Number.isFinite(o.actualRevenue)&&Number.isFinite(o.actualCost));const revenue=realized.reduce((sum,o)=>sum+o.actualRevenue,0),cost=realized.reduce((sum,o)=>sum+o.actualCost,0);return {count:realized.length,revenue,cost,surplus:revenue-cost}}
-function updateActualRealization(id,revenue,cost){const o=state.opps.find(item=>item.id===id),actualRevenue=Number(revenue),actualCost=Number(cost);if(!o||o.status!=="Disetujui"||o.followUpStatus!=="Selesai"||revenue===""||cost===""||!Number.isFinite(actualRevenue)||!Number.isFinite(actualCost)||actualRevenue<0||actualCost<0||actualRevenue>1e12||actualCost>1e12)return false;o.actualRevenue=actualRevenue;o.actualCost=actualCost;log("Realisasi dicatat: "+o.title,o,"realization_recorded");return true}
+function getDomainMetrics(domain,opportunities){return ArunikaBusinessLogic.getDomainMetrics(domain,opportunities,DOMAINS)}
+function updateFollowUp(id,action){return ArunikaBusinessLogic.applyFollowUp(state,id,action,new Date().toISOString())}
+function getCrossDomainMetrics(opportunities){return ArunikaBusinessLogic.getCrossDomainMetrics(DOMAINS,opportunities)}
+function getRealizationMetrics(opportunities){return ArunikaBusinessLogic.getRealizationMetrics(opportunities)}
+function updateActualRealization(id,revenue,cost){const ok=ArunikaBusinessLogic.applyActualRealization(state,id,revenue,cost);if(ok){const o=state.opps.find(x=>x.id===id);log("Realisasi dicatat: "+o.title,o,"realization_recorded")}return ok}
 function renderCrossDomainDashboard(){const rows=getCrossDomainMetrics(state.opps);document.querySelector("#domainComparison").innerHTML=rows.map(m=>{const a=getRealizationMetrics(state.opps.filter(o=>o.domain===m.domain));return '<tr><td>'+esc(m.domain)+'</td><td>'+m.active+'</td><td>'+m.approved+'</td><td>'+m.deferred+'</td><td>'+rupiah(m.revenue)+'</td><td>'+rupiah(m.cost)+'</td><td>'+rupiah(m.surplus)+'</td><td>'+rupiah(m.approvedSurplus)+'</td><td>'+rupiah(a.revenue)+'</td><td>'+rupiah(a.cost)+'</td><td>'+rupiah(a.surplus)+'</td></tr>'}).join("")}
-function getIntelligenceRecommendations(opportunities,today=localDate()){
- const items=Array.isArray(opportunities)?opportunities:[];
- return items.filter(o=>o&&typeof o==="object"&&!(o.status==="Disetujui"&&o.followUpStatus==="Selesai")).map(o=>{
-  let score=0;const reasons=[];const priority=o.priority||"medium";
-  if(priority==="high"){score+=25;reasons.push("Prioritas tinggi")}else if(priority==="medium"){score+=12;reasons.push("Prioritas sedang")}else reasons.push("Prioritas rendah");
-  const dueDate=typeof o.dueDate==="string"?o.dueDate:"";
-  if(dueDate&&dueDate<today&&o.status!=="Disetujui"){score+=35;reasons.push("Target sudah terlambat")}else if(dueDate===today){score+=22;reasons.push("Target jatuh tempo hari ini")}else if(dueDate>today){score+=8;reasons.push("Target masih akan datang")}
-  if(o.status==="Perlu revisi"){score+=30;reasons.push("Menunggu tindak lanjut revisi")}else if(o.status==="Menunggu keputusan"){score+=20;reasons.push("Menunggu keputusan Founder")}else if(o.status==="Disetujui"&&o.followUpStatus==="Siap dimulai"){score+=18;reasons.push("Pekerjaan disetujui dan siap dimulai")}else if(o.status==="Disetujui"&&o.followUpStatus==="Berjalan"){score+=12;reasons.push("Pekerjaan sedang berjalan")}else if(o.status==="Ditunda"){score+=3;reasons.push("Peluang sedang ditunda")}
-  const revenue=Number(o.revenue),cost=Number(o.cost),surplus=revenue-cost;
-  if(Number.isFinite(surplus)){if(surplus<0){score+=12;reasons.push("Biaya estimasi melebihi pendapatan")}else if(surplus>0){score+=8;reasons.push("Surplus estimasi positif")}else reasons.push("Pendapatan dan biaya estimasi seimbang")}
-  let action="Tinjau kembali peluang";
-  if(o.status==="Menunggu keputusan")action="Tinjau dan putuskan peluang";else if(o.status==="Perlu revisi")action="Tindak lanjuti revisi peluang";else if(o.status==="Disetujui"&&o.followUpStatus==="Siap dimulai")action="Mulai tindak lanjut pekerjaan";else if(o.status==="Disetujui"&&o.followUpStatus==="Berjalan")action="Perbarui progres pekerjaan";else if(o.status==="Ditunda")action="Evaluasi kembali peluang yang ditunda";
-  return {id:String(o.id||""),title:String(o.title||"Tanpa judul"),domain:String(o.domain||""),status:String(o.status||""),priority,score,surplus:Number.isFinite(surplus)?surplus:null,action,reasons};
- }).sort((a,b)=>b.score-a.score||a.title.localeCompare(b.title,"id-ID")).slice(0,3);
-}
+function getIntelligenceRecommendations(opportunities,today=localDate()){return ArunikaBusinessLogic.getIntelligenceRecommendations(opportunities,today)}
 function rupiah(n){return new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(Number(n)||0)}
 function log(text,o,action){const entry={at:new Date().toISOString(),text};if(o){entry.opportunityId=o.id;entry.opportunityTitle=o.title}if(action)entry.action=action;state.history.unshift(entry);state.history=state.history.slice(0,100)}
 function historyCategory(h){if(h.action==="realization_recorded")return "followup";if(["create","edit","delete"].includes(h.action))return h.action;if(["approve","revise","defer"].includes(h.action))return "decision";if(["followup_start","followup_complete","revision_resubmitted","reactivate"].includes(h.action))return "followup";return "legacy"}
@@ -176,13 +192,11 @@ document.querySelector("#keputusan").addEventListener("click",e=>{const b=e.targ
 document.querySelector("#followUps").addEventListener("click",e=>{const b=e.target.closest("button[data-followup-action]");if(!b)return;if(updateFollowUp(b.dataset.id,b.dataset.followupAction))save()});
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".view").forEach(x=>x.classList.toggle("hidden",x.id!==b.dataset.tab))}));
-document.querySelector("#oppForm").addEventListener("submit",e=>{e.preventDefault();const o={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),title:document.querySelector("#title").value.trim(),domain:document.querySelector("#domain").value,revenue:Number(document.querySelector("#revenue").value),cost:Number(document.querySelector("#cost").value),note:document.querySelector("#note").value.trim(),priority:document.querySelector("#priority").value,dueDate:document.querySelector("#dueDate").value,status:"Menunggu keputusan",revision:""};if(!validOpportunityTitle(o.title)){alert("Nama peluang wajib diisi dan maksimal 120 karakter.");return}if(!(o.dueDate===""||validDate(o.dueDate))){alert("Target tanggal tidak valid.");return}if(!Number.isFinite(o.revenue)||!Number.isFinite(o.cost)||o.revenue<0||o.cost<0||o.revenue>1e12||o.cost>1e12){alert("Nominal harus 0 sampai 1 triliun.");return}state.opps.unshift(o);log("Peluang dibuat: "+o.title,o,"create");e.target.reset();save();document.querySelector('[data-tab="peluang"]').click()});
-function recordDecision(o,action,note){const label={approve:"Disetujui",revise:"Diminta revisi",defer:"Ditunda"}[action];const entry={at:new Date().toISOString(),text:label+": "+o.title,opportunityId:o.id,opportunityTitle:o.title,action};if(note)entry.note=note;state.history.unshift(entry);state.history=state.history.slice(0,100)}
-window.decide=(id,status)=>{const o=state.opps.find(x=>x.id===id);if(!o||!["Disetujui","Ditunda"].includes(status))return;const action=status==="Disetujui"?"approve":"defer";o.status=status;if(status==="Disetujui")o.revision="";o.followUpStatus=status==="Disetujui"?"Siap dimulai":"Dipantau";recordDecision(o,action);save()};
-
+document.querySelector("#oppForm").addEventListener("submit",e=>{e.preventDefault();const o={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),title:document.querySelector("#title").value.trim(),domain:document.querySelector("#domain").value,domainId:DOMAINS.find(d=>d.name===document.querySelector("#domain").value)?.id,revenue:Number(document.querySelector("#revenue").value),cost:Number(document.querySelector("#cost").value),note:document.querySelector("#note").value.trim(),priority:document.querySelector("#priority").value,dueDate:document.querySelector("#dueDate").value,status:"Menunggu keputusan",revision:""};if(!validOpportunityTitle(o.title)){alert("Nama peluang wajib diisi dan maksimal 120 karakter.");return}if(!(o.dueDate===""||validDate(o.dueDate))){alert("Target tanggal tidak valid.");return}if(!Number.isFinite(o.revenue)||!Number.isFinite(o.cost)||o.revenue<0||o.cost<0||o.revenue>1e12||o.cost>1e12){alert("Nominal harus 0 sampai 1 triliun.");return}state.opps.unshift(o);log("Peluang dibuat: "+o.title,o,"create");e.target.reset();save();document.querySelector('[data-tab="peluang"]').click()});
+window.decide=(id,status)=>{const action=status==="Disetujui"?"approve":status==="Ditunda"?"defer":"";if(!action||!ArunikaBusinessLogic.applyFounderDecision(state,id,action,"",new Date().toISOString()))return;save()};
 window.deleteOpp=id=>{const i=state.opps.findIndex(x=>x.id===id);if(i<0)return;const o=state.opps[i];if(!confirm("Hapus peluang: "+o.title+"? Tindakan ini tidak bisa dibatalkan."))return;state.opps.splice(i,1);log("Peluang dihapus: "+o.title,o,"delete");save()};
 document.querySelector("#opportunities").addEventListener("click",e=>{const b=e.target.closest("button[data-action]");if(!b)return;const id=b.dataset.id;if(b.dataset.action==="save-actual"){const card=b.closest("[data-realization-card]");if(!card)return;const revenue=card.querySelector("[data-actual-revenue]").value,cost=card.querySelector("[data-actual-cost]").value;if(!updateActualRealization(id,revenue,cost)){alert("Realisasi hanya dapat dicatat untuk pekerjaan selesai. Isi pendapatan dan biaya aktual dengan nominal 0 sampai 1 triliun.");return}save();return}({approve:()=>decide(id,"Disetujui"),defer:()=>decide(id,"Ditunda"),revise:()=>revise(id),edit:()=>editOpp(id),delete:()=>deleteOpp(id)})[b.dataset.action]?.()});
-window.revise=id=>{const o=state.opps.find(x=>x.id===id);if(!o)return;const n=prompt("Tuliskan catatan revisi untuk peluang ini:");if(n===null)return;if(!n.trim()){alert("Catatan revisi wajib diisi.");return}o.status="Perlu revisi";o.revision=n.trim();o.followUpStatus="Menunggu revisi";recordDecision(o,"revise",n.trim());save()};
+window.revise=id=>{const n=prompt("Tuliskan catatan revisi untuk peluang ini:");if(n===null)return;if(!n.trim()){alert("Catatan revisi wajib diisi.");return}if(!ArunikaBusinessLogic.applyFounderDecision(state,id,"revise",n.trim(),new Date().toISOString())){alert("Keputusan revisi tidak dapat diterapkan.");return}save()};
 document.querySelector("#export").onclick=()=>{const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="arunika-backup.json";a.click();URL.revokeObjectURL(a.href)};
 document.querySelector("#exportRaw").onclick=()=>{if(rawStoredData===null)return;const blob=new Blob([rawStoredData],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="arunika-raw-recovery.json";a.click();URL.revokeObjectURL(a.href)};
 document.querySelector("#importFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>2*1024*1024)throw Error("File melebihi 2 MB");const candidate=cleanState(JSON.parse(await f.text()));if(!confirm("Impor "+candidate.opps.length+" peluang dan "+candidate.history.length+" riwayat? Data browser saat ini akan diganti."))return;const previous=lastGoodState?cloneState(lastGoodState):null;createRecoveryBackup();state=candidate;if(!save({backup:false})){if(previous)state=previous;throw Error("Penyimpanan impor gagal. Periksa status pemulihan dan ketersediaan penyimpanan perangkat.")}document.querySelector("#dataStatus").textContent="Pemulihan berhasil. Data baru telah dibaca ulang dan diverifikasi."}catch(err){const status=document.querySelector("#dataStatus").textContent,uncertain=status.includes("pemulihan otomatis juga gagal");alert("Impor gagal: "+(err.message||"File JSON tidak valid.")+(uncertain?" Data di penyimpanan browser belum dapat dipastikan. Jangan tutup halaman sebelum mengekspor data yang masih tersedia.":" Periksa status penyimpanan untuk mengetahui hasil pemulihan."))}finally{e.target.value=""}};
@@ -190,7 +204,7 @@ document.querySelector("#reset").onclick=()=>{if(!confirm("Reset seluruh data de
 
 /* v0.5.0: mobile-friendly edit, search/filter, domain performance */
 window.editOpp=id=>{const o=state.opps.find(x=>x.id===id);if(!o)return;document.querySelector("#editId").value=o.id;document.querySelector("#editTitle").value=o.title;document.querySelector("#editRevenue").value=o.revenue;document.querySelector("#editCost").value=o.cost;document.querySelector("#editPriority").value=o.priority||"medium";document.querySelector("#editDueDate").value=o.dueDate||"";document.querySelector("#editNote").value=o.note||"";document.querySelector("#editDialog").showModal()};
-document.querySelector("#editForm").addEventListener("submit",e=>{e.preventDefault();const id=document.querySelector("#editId").value,o=state.opps.find(x=>x.id===id),t=document.querySelector("#editTitle").value.trim(),rv=Number(document.querySelector("#editRevenue").value),cs=Number(document.querySelector("#editCost").value),priority=document.querySelector("#editPriority").value,dueDate=document.querySelector("#editDueDate").value,note=document.querySelector("#editNote").value;if(!o||!validOpportunityTitle(t)||!Number.isFinite(rv)||!Number.isFinite(cs)||rv<0||cs<0||rv>1e12||cs>1e12||!["high","medium","low"].includes(priority)||!(dueDate===""||validDate(dueDate))){alert("Data tidak valid. Nominal harus 0 sampai 1 triliun.");return}o.title=t;o.revenue=rv;o.cost=cs;o.priority=priority;o.dueDate=dueDate;o.note=note.slice(0,1000);log("Peluang diedit: "+t,o,"edit");document.querySelector("#editDialog").close();save()});
+document.querySelector("#editForm").addEventListener("submit",e=>{e.preventDefault();const id=document.querySelector("#editId").value,o=state.opps.find(x=>x.id===id),t=document.querySelector("#editTitle").value.trim(),rv=Number(document.querySelector("#editRevenue").value),cs=Number(document.querySelector("#editCost").value),priority=document.querySelector("#editPriority").value,dueDate=document.querySelector("#editDueDate").value,note=document.querySelector("#editNote").value;if(!o||!validOpportunityTitle(t)||!Number.isFinite(rv)||!Number.isFinite(cs)||rv<0||cs<0||rv>1e12||cs>1e12||!["high","medium","low"].includes(priority)||!(dueDate===""||validDate(dueDate))){alert("Data tidak valid. Nominal harus 0 sampai 1 triliun.");return}o.title=t;o.domainId=DOMAINS.find(d=>d.name===o.domain)?.id||o.domainId;o.revenue=rv;o.cost=cs;o.priority=priority;o.dueDate=dueDate;o.note=note.slice(0,1000);log("Peluang diedit: "+t,o,"edit");document.querySelector("#editDialog").close();save()});
 document.querySelector("#cancelEdit").onclick=()=>document.querySelector("#editDialog").close();
 const listHeading=[...document.querySelectorAll("#peluang h2")].find(x=>x.textContent==="Daftar peluang");
 const filterBox=document.createElement("div");filterBox.className="card stack";filterBox.style.marginBottom="10px";

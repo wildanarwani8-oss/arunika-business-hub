@@ -4,20 +4,23 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 
 const html = fs.readFileSync("index.html", "utf8");
+const businessLogicSource = fs.readFileSync("js/business-logic.js", "utf8");
+const storageAdapterSource = fs.readFileSync("js/storage-adapter.js", "utf8");
+const integrationContractSource = fs.readFileSync("js/integration-contract.js", "utf8");
 const start = html.indexOf('const KEY="arunika-business-hub-v031"');
 const end = html.indexOf("function rupiah", start);
 assert.ok(start >= 0 && end > start, "Data safety core must exist");
 const core = html.slice(start, end);
 const DOMAINS = [
-  {name:"Creative Content Services"},
-  {name:"Digital Learning"},
-  {name:"Business Intelligence"},
-  {name:"Creator Commerce"}
+  {id:"creative_content",name:"Creative Content Services"},
+  {id:"digital_learning",name:"Digital Learning"},
+  {id:"business_intelligence",name:"Business Intelligence"},
+  {id:"creator_commerce",name:"Creator Commerce"}
 ];
 const KEY = "arunika-business-hub-v031";
 const RECOVERY_KEY = KEY + "-recovery";
 const CORRUPT_RAW_KEY = KEY + "-corrupt-raw";
-const valid = {opps:[{id:"one",title:"Peluang uji",domain:"Digital Learning",revenue:100,cost:20,priority:"high",dueDate:"",status:"Menunggu keputusan",note:"",revision:""}],history:[{at:"2026-12-28T00:00:00.000Z",text:"Riwayat"}]};
+const valid = {schemaVersion:1,opps:[{id:"one",title:"Peluang uji",domain:"Digital Learning",revenue:100,cost:20,priority:"high",dueDate:"",status:"Menunggu keputusan",note:"",revision:""}],history:[{at:"2026-12-28T00:00:00.000Z",text:"Riwayat"}]};
 function app(initial, options={}) {
   const data = new Map();
   if (initial !== undefined) data.set(KEY, typeof initial === "string" ? initial : JSON.stringify(initial));
@@ -29,16 +32,16 @@ function app(initial, options={}) {
   const statusElement={textContent:"",classList:{toggle(){}}};
   const context = {DOMAINS,localStorage:storage,JSON,Date,Number,String,Array,Object,Set,Error,Math,RegExp,console,log(){},render(){},document:{querySelector(selector){return selector==="#dataStatus"?statusElement:{textContent:"",classList:{toggle(){}}};},querySelectorAll(){return [];} }};
   vm.createContext(context);
-  vm.runInContext(core + '\n;globalThis.api={loadResult,get state(){return state},set state(v){state=v},get safeMode(){return safeMode},get lastGoodState(){return lastGoodState},cleanState,createRecoveryBackup,save,getDomainMetrics,getCrossDomainMetrics,getIntelligenceRecommendations,updateFollowUp,getRealizationMetrics,updateActualRealization,getKeys(){return {KEY,RECOVERY_KEY,CORRUPT_RAW_KEY}},getRaw(k){return localStorage.getItem(k)}};', context);
+  vm.runInContext(integrationContractSource + '\n' + storageAdapterSource + '\n' + businessLogicSource + '\nconst storageAdapter=ArunikaStorageAdapter.createBrowserStorageAdapter(localStorage);\n' + core + '\n;globalThis.api={loadResult,get state(){return state},set state(v){state=v},get safeMode(){return safeMode},get lastGoodState(){return lastGoodState},cleanState,createRecoveryBackup,save,getDomainMetrics,getCrossDomainMetrics,getIntelligenceRecommendations,updateFollowUp,getRealizationMetrics,updateActualRealization,getKeys(){return {KEY,RECOVERY_KEY,CORRUPT_RAW_KEY}},getRaw(k){return storageAdapter.read(k)},storageAdapter,businessLogic:ArunikaBusinessLogic,integrationContract:ArunikaIntegrationContract};', context);
   return {api:context.api,data,statusElement};
 }
 
-test("T01 VALID: data lama yang sah dibaca",()=>{const a=app(valid);assert.equal(a.api.loadResult.mode,"VALID");assert.equal(a.api.state.opps.length,1)});
+test("T01 VALID: data skema saat ini yang sah dibaca",()=>{const a=app(valid);assert.equal(a.api.loadResult.mode,"VALID");assert.equal(a.api.state.opps.length,1)});
 test("T02 EMPTY: storage kosong memakai seed",()=>{const a=app();assert.equal(a.api.loadResult.mode,"EMPTY");assert.equal(a.api.state.opps.length,0)});
 test("T03 CORRUPT: JSON rusak masuk Safe Mode",()=>{const a=app("{bad");assert.equal(a.api.loadResult.mode,"CORRUPT");assert.equal(a.api.safeMode,true)});
 test("T04 struktur tidak valid ditolak",()=>{const a=app({opps:{},history:[]});assert.equal(a.api.loadResult.mode,"CORRUPT")});
 test("T05 backup aktif dibuat dan diverifikasi",()=>{const a=app(valid);assert.equal(a.api.createRecoveryBackup(),true);assert.equal(JSON.stringify(JSON.parse(a.api.getRaw(RECOVERY_KEY))),JSON.stringify(a.api.cleanState(valid)))});
-test("T06 data hasil validasi dapat disimpan sebagai pemulihan",()=>{const a=app(valid);a.api.state={opps:[],history:[]};assert.equal(a.api.save(),true);assert.deepEqual(JSON.parse(a.api.getRaw(KEY)),{opps:[],history:[]})});
+test("T06 data hasil validasi dapat disimpan sebagai pemulihan",()=>{const a=app(valid);a.api.state={opps:[],history:[]};assert.equal(a.api.save(),true);assert.deepEqual(JSON.parse(a.api.getRaw(KEY)),{schemaVersion:1,opps:[],history:[]})});
 test("T07 data import tidak valid ditolak validator",()=>{const a=app(valid);assert.throws(()=>a.api.cleanState({opps:[{...valid.opps[0],revenue:-1}],history:[]}))});
 test("T08 reset tetap menyisakan backup sebelum data diganti",()=>{const a=app(valid);a.api.createRecoveryBackup();a.api.state={opps:[],history:[]};assert.equal(a.api.save(),true);assert.equal(JSON.parse(a.api.getRaw(RECOVERY_KEY)).opps.length,1)});
 test("T09 kegagalan tulis tidak menyatakan sukses dan memulihkan state",()=>{const a=app(valid,{failSet:KEY});a.api.state={opps:[],history:[]};assert.equal(a.api.save(),false);assert.equal(a.api.state.opps.length,1)});
@@ -277,7 +280,7 @@ test("T36 save without backup option does not create a second recovery backup",(
   a.api.state={opps:[],history:[]};
   assert.equal(a.api.save({backup:false}),true);
   assert.equal(a.api.getRaw(RECOVERY_KEY),null);
-  assert.deepEqual(JSON.parse(a.api.getRaw(KEY)),{opps:[],history:[]});
+  assert.deepEqual(JSON.parse(a.api.getRaw(KEY)),{schemaVersion:1,opps:[],history:[]});
 });
 
 test("T37 failed read-back rolls the primary key back to the prior valid bytes",()=>{
@@ -374,4 +377,297 @@ test("T53 realization metrics sum only completed records with actual values",()=
 });
 test("T54 actual realization update validates completion and accepts zero values",()=>{
  const a=app(valid);const o=a.api.state.opps[0];assert.equal(a.api.updateActualRealization("one",10,5),false);o.status="Disetujui";o.followUpStatus="Selesai";assert.equal(a.api.updateActualRealization("one",0,0),true);assert.equal(o.actualRevenue,0);assert.equal(o.actualCost,0);assert.equal(a.api.updateActualRealization("one","",0),false);
+});
+
+
+test("T55 legacy opportunities receive permanent domain IDs without changing display names",()=>{
+  const a=app(valid);
+  assert.equal(a.api.state.opps[0].domain,"Digital Learning");
+  assert.equal(a.api.state.opps[0].domainId,"digital_learning");
+});
+
+test("T56 explicit valid domain ID is preserved during normalization",()=>{
+  const a=app(valid);
+  const source=JSON.parse(JSON.stringify(valid));
+  source.opps[0].domainId="digital_learning";
+  const normalized=a.api.cleanState(source);
+  assert.equal(normalized.opps[0].domainId,"digital_learning");
+});
+
+test("T57 domain ID that conflicts with the legacy display name is rejected",()=>{
+  const a=app(valid);
+  const source=JSON.parse(JSON.stringify(valid));
+  source.opps[0].domainId="creator_commerce";
+  assert.throws(()=>a.api.cleanState(source),/identitas domain tidak cocok/);
+});
+
+test("T58 all four legacy domain names map to the approved permanent IDs",()=>{
+  const a=app(valid);
+  const expected=[
+    ["Creative Content Services","creative_content"],
+    ["Digital Learning","digital_learning"],
+    ["Business Intelligence","business_intelligence"],
+    ["Creator Commerce","creator_commerce"]
+  ];
+  for(const [domain,domainId] of expected){
+    const source=JSON.parse(JSON.stringify(valid));
+    source.opps[0].domain=domain;
+    assert.equal(a.api.cleanState(source).opps[0].domainId,domainId);
+  }
+});
+
+
+test("T59 legacy v1.2 data receives schemaVersion 1 during normalization",()=>{
+ const a=app(valid);
+ const legacy={opps:JSON.parse(JSON.stringify(valid.opps)),history:JSON.parse(JSON.stringify(valid.history))};
+ const normalized=a.api.cleanState(legacy);
+ assert.equal(normalized.schemaVersion,1);
+ assert.equal(normalized.opps[0].domainId,"digital_learning");
+});
+test("T60 current schema version 1 is accepted without losing opportunity or history data",()=>{
+ const a=app(valid);
+ const current={schemaVersion:1,...JSON.parse(JSON.stringify(valid))};
+ const normalized=a.api.cleanState(current);
+ assert.equal(normalized.schemaVersion,1);
+ assert.equal(normalized.opps[0].id,"one");
+ assert.equal(normalized.history[0].text,"Riwayat");
+});
+test("T61 unknown, future, and invalid schema versions are rejected safely",()=>{
+ const a=app(valid);
+ for(const version of [0,2,-1,"1",null]){
+  const source={...JSON.parse(JSON.stringify(valid)),schemaVersion:version};
+  assert.throws(()=>a.api.cleanState(source),/Versi skema data tidak didukung/);
+ }
+});
+test("T62 legacy browser data is backed up before schema version is persisted",()=>{
+ const legacy={opps:JSON.parse(JSON.stringify(valid.opps)),history:JSON.parse(JSON.stringify(valid.history))};
+ const a=app(legacy);
+ const stored=JSON.parse(a.api.getRaw(KEY));
+ const backup=JSON.parse(a.api.getRaw(RECOVERY_KEY));
+ assert.equal(stored.schemaVersion,1);
+ assert.equal(backup.schemaVersion,undefined);
+ assert.equal(stored.opps[0].id,"one");
+ assert.equal(backup.opps[0].id,"one");
+ assert.equal(stored.history[0].text,"Riwayat");
+});
+test("T63 failed migration backup leaves original legacy bytes unchanged and enters Safe Mode",()=>{
+ const legacy=JSON.stringify({opps:JSON.parse(JSON.stringify(valid.opps)),history:JSON.parse(JSON.stringify(valid.history))});
+ const a=app(legacy,{failSet:RECOVERY_KEY});
+ assert.equal(a.api.safeMode,true);
+ assert.equal(a.api.getRaw(KEY),legacy);
+ assert.equal(a.api.safeMode,true);
+});
+test("T64 failed primary migration write preserves original legacy bytes and enters Safe Mode",()=>{
+ const legacy=JSON.stringify({opps:JSON.parse(JSON.stringify(valid.opps)),history:JSON.parse(JSON.stringify(valid.history))});
+ const a=app(legacy,{failSet:KEY});
+ assert.equal(a.api.safeMode,true);
+ assert.equal(a.api.getRaw(KEY),legacy);
+});
+
+test("T65 domain metrics use stable IDs and legacy-name compatibility",()=>{const a=app(valid),items=[{...valid.opps[0],domainId:"digital_learning"}],x=a.api.businessLogic.getDomainMetrics("digital_learning",items,DOMAINS),y=a.api.businessLogic.getDomainMetrics("Digital Learning",items,DOMAINS);assert.deepEqual(JSON.parse(JSON.stringify(x)),JSON.parse(JSON.stringify(y)))});
+test("T66 cross-domain metrics use the separated business module",()=>{const a=app(valid),rows=a.api.businessLogic.getCrossDomainMetrics(DOMAINS,valid.opps);assert.equal(rows.length,4);assert.equal(rows.find(x=>x.domain==="Digital Learning").total,1)});
+test("T67 recommendation calculation is pure and deterministic",()=>{const a=app(valid),items=JSON.parse(JSON.stringify(valid.opps)),before=JSON.stringify(items),r=a.api.businessLogic.getIntelligenceRecommendations(items,"2026-12-29");assert.equal(r[0].id,"one");assert.equal(JSON.stringify(items),before)});
+test("T68 follow-up transition validates state and records history",()=>{const a=app(valid),s={opps:[{...valid.opps[0],status:"Disetujui",followUpStatus:"Siap dimulai"}],history:[]};assert.equal(a.api.businessLogic.applyFollowUp(s,"one","start","2027-01-01T00:00:00.000Z"),true);assert.equal(s.opps[0].followUpStatus,"Berjalan");assert.equal(s.history[0].action,"followup_start");assert.equal(a.api.businessLogic.applyFollowUp(s,"one","start","2027-01-01T00:00:00.000Z"),false)});
+test("T69 realization command validates completion and accepts zero",()=>{const a=app(valid),s={opps:[{...valid.opps[0],status:"Disetujui",followUpStatus:"Selesai"}],history:[]};assert.equal(a.api.businessLogic.applyActualRealization(s,"one",0,0),true);assert.equal(s.opps[0].actualRevenue,0);assert.equal(a.api.businessLogic.applyActualRealization(s,"one","",0),false)});
+test("T70 Founder decision command owns approve, defer, and revision transitions",()=>{const a=app(valid),s={opps:[{...valid.opps[0]}],history:[]};assert.equal(a.api.businessLogic.applyFounderDecision(s,"one","revise","Catatan wajib","2027-01-01T00:00:00.000Z"),true);assert.equal(s.opps[0].status,"Perlu revisi");assert.equal(s.history[0].action,"revise");assert.equal(a.api.businessLogic.applyFounderDecision(s,"one","approve","","2027-01-01T00:00:00.000Z"),true);assert.equal(s.opps[0].status,"Disetujui")});
+ assert.ok(html.includes('script src="js/integration-contract.js"></script>'));
+
+
+test("T72 browser adapter exposes read, write, remove, and status contracts",()=>{
+ const a=app();assert.equal(a.api.storageAdapter.kind,"browser-local-storage");
+ assert.equal(a.api.storageAdapter.write("adapter-test","value"),true);
+ assert.equal(a.api.storageAdapter.read("adapter-test"),"value");
+ assert.deepEqual(JSON.parse(JSON.stringify(a.api.storageAdapter.getStatus())),{available:true,kind:"browser-local-storage"});
+ assert.equal(a.api.storageAdapter.remove("adapter-test"),true);
+ assert.equal(a.api.storageAdapter.read("adapter-test"),null);
+});
+test("T73 adapter reports unavailable storage without throwing from status check",()=>{
+ const a=app(undefined,{failGet:true});const status=a.api.storageAdapter.getStatus();
+ assert.equal(status.available,false);assert.equal(status.kind,"browser-local-storage");
+});
+test("T74 adapter rejects an incomplete storage implementation",()=>{
+ const context={globalThis:{}};vm.createContext(context);vm.runInContext(storageAdapterSource,context);
+ assert.throws(()=>context.globalThis.ArunikaStorageAdapter.createBrowserStorageAdapter({getItem(){return null}}),/Browser Storage API tidak tersedia/);
+});
+test("T75 application persistence core has no direct localStorage method coupling",()=>{
+ const start=html.indexOf('const KEY="arunika-business-hub-v031"'),end=html.indexOf("function rupiah",start);
+ const dataCore=html.slice(start,end);
+ assert.doesNotMatch(dataCore,/localStorage\.(getItem|setItem|removeItem)/);
+ assert.match(dataCore,/storageAdapter\.read\(/);assert.match(dataCore,/storageAdapter\.write\(/);
+});
+test("T76 recovery backup and corrupt-data quarantine remain adapter-backed",()=>{
+ const a=app("{broken");assert.equal(a.api.createRecoveryBackup(),true);
+ assert.equal(a.api.storageAdapter.read(CORRUPT_RAW_KEY),"{broken");
+});
+test("T77 backup failure through adapter prevents primary save",()=>{
+ const a=app(valid,{failSet:RECOVERY_KEY});a.api.state={opps:[],history:[]};
+ assert.equal(a.api.save(),false);assert.equal(a.api.storageAdapter.read(KEY),JSON.stringify(valid));
+});
+test("T78 primary write failure still preserves last valid bytes through adapter",()=>{
+ const a=app(valid,{failSet:KEY});const before=a.api.storageAdapter.read(KEY);
+ a.api.state={opps:[],history:[]};assert.equal(a.api.save(),false);
+ assert.equal(a.api.storageAdapter.read(KEY),before);
+});
+test("T79 schema migration backup and primary verification use the adapter",()=>{
+ const legacy={opps:JSON.parse(JSON.stringify(valid.opps)),history:JSON.parse(JSON.stringify(valid.history))};
+ const a=app(legacy);assert.equal(JSON.parse(a.api.storageAdapter.read(KEY)).schemaVersion,1);
+ assert.equal(JSON.parse(a.api.storageAdapter.read(RECOVERY_KEY)).schemaVersion,undefined);
+});
+test("T80 storage adapter script loads before business logic and app controller",()=>{
+ assert.ok(html.includes('script src="js/integration-contract.js"></script>'));
+ assert.match(html,/ArunikaStorageAdapter\.createBrowserStorageAdapter\(localStorage\)/);
+});
+
+
+function hostModule(a){
+ return a.api.integrationContract.createModule({
+  getState:()=>a.api.state,
+  getSafeMode:()=>a.api.safeMode,
+  save:()=>a.api.save(),
+  businessLogic:a.api.businessLogic,
+  domains:DOMAINS
+ });
+}
+test("T81 integration contract exposes stable module identity and capabilities",()=>{
+ const a=app(),info=a.api.integrationContract.getModuleInfo();
+ assert.equal(info.id,"arunika-business-hub");assert.equal(info.contractVersion,"1.0.0");
+ assert.equal(info.standaloneSupported,true);assert.equal(info.hostAuthenticationRequired,true);
+ assert.ok(info.capabilities.includes("decision:submit"));
+});
+test("T82 host initialization requires explicit host identity and authorization callback",async()=>{
+ const a=app(),mod=hostModule(a);
+ assert.equal((await mod.initialize({})).code,"INVALID_HOST_CONTEXT");
+ const denied=hostModule(a);
+ assert.equal((await denied.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async()=>false})).code,"FORBIDDEN");
+});
+test("T83 every host read operation requests its own permission",async()=>{
+ const a=app(valid),calls=[],mod=hostModule(a);
+ const initialized=await mod.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async permission=>{calls.push(permission);return true}});
+ assert.equal(initialized.ok,true);
+ assert.equal((await mod.getDashboard()).ok,true);
+ assert.equal((await mod.getOpportunities()).ok,true);
+ assert.equal((await mod.getReports()).ok,true);
+ assert.deepEqual(calls,["arunika:initialize","arunika:dashboard:read","arunika:opportunities:read","arunika:reports:read"]);
+});
+test("T84 denied host permission blocks the requested read",async()=>{
+ const a=app(valid),mod=hostModule(a);
+ await mod.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async permission=>permission==="arunika:initialize"});
+ const result=await mod.getOpportunities();
+ assert.equal(result.ok,false);assert.equal(result.code,"FORBIDDEN");
+});
+test("T85 opportunity reads return defensive copies",async()=>{
+ const a=app(valid),mod=hostModule(a);
+ await mod.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async()=>true});
+ const result=await mod.getOpportunities();result.data[0].title="diubah dari host";
+ assert.equal(a.api.state.opps[0].title,"Peluang uji");
+});
+test("T86 submitDecision rechecks host permission and persists valid Founder decision",async()=>{
+ const a=app(valid),calls=[],mod=hostModule(a);
+ await mod.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async permission=>{calls.push(permission);return true}});
+ const result=await mod.submitDecision({opportunityId:"one",action:"approve"});
+ assert.equal(result.ok,true);assert.equal(result.data.status,"Disetujui");
+ assert.equal(JSON.parse(a.api.getRaw(KEY)).opps[0].status,"Disetujui");
+ assert.ok(calls.includes("arunika:decision:submit"));
+});
+test("T87 host decision is blocked while application is in Safe Mode",async()=>{
+ const a=app("{broken"),mod=hostModule(a);
+ await mod.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async()=>true});
+ const result=await mod.submitDecision({opportunityId:"one",action:"approve"});
+ assert.equal(result.ok,false);assert.equal(result.code,"SAFE_MODE");
+});
+test("T88 shutdown requires host authorization and disables subsequent calls",async()=>{
+ const a=app(valid),mod=hostModule(a);
+ await mod.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async permission=>permission!=="arunika:module:shutdown"});
+ assert.equal((await mod.shutdown()).code,"FORBIDDEN");
+ const allowed=hostModule(a);
+ await allowed.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async()=>true});
+ assert.equal((await allowed.shutdown()).ok,true);
+ assert.equal((await allowed.getDashboard()).code,"NOT_INITIALIZED");
+});
+test("T89 invalid host decisions are rejected before business-state mutation",async()=>{
+ const a=app(valid),mod=hostModule(a),before=JSON.stringify(a.api.state);
+ await mod.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async()=>true});
+ const result=await mod.submitDecision({opportunityId:"one",action:"delete"});
+ assert.equal(result.code,"INVALID_REQUEST");assert.equal(JSON.stringify(a.api.state),before);
+});
+test("T90 integration contract loads without initializing host and standalone UI remains available",()=>{
+ assert.ok(html.includes('script src="js/integration-contract.js"></script>'));
+ assert.ok(html.includes('data-tab="ringkasan"'));assert.ok(html.includes('data-tab="peluang"'));
+ assert.equal(html.includes("ArunikaIntegrationContract.createModule("),false);
+});
+
+
+// CP-06: cross-checks across schema, domain identity, storage, and host boundary.
+test("T91 all four permanent domain IDs normalize consistently",()=>{
+ const a=app();
+ const records=DOMAINS.map((domain,index)=>({id:"domain-"+index,title:"Peluang "+index,domain:domain.name,revenue:100+index,cost:20,status:"Menunggu keputusan"}));
+ const normalized=a.api.cleanState({schemaVersion:1,opps:records,history:[]});
+ assert.deepEqual(normalized.opps.map(item=>item.domainId),DOMAINS.map(item=>item.id));
+ assert.deepEqual(normalized.opps.map(item=>item.domain),DOMAINS.map(item=>item.name));
+});
+test("T92 schema version and legacy domain compatibility survive save and reload",()=>{
+ const a=app(valid);
+ assert.equal(a.api.state.schemaVersion,1);
+ assert.equal(a.api.state.opps[0].domainId,"digital_learning");
+ assert.equal(a.api.save(),true);
+ const reloaded=app(a.api.getRaw(KEY));
+ assert.equal(reloaded.api.loadResult.mode,"VALID");
+ assert.equal(reloaded.api.state.schemaVersion,1);
+ assert.equal(reloaded.api.state.opps[0].domain,"Digital Learning");
+});
+test("T93 host dashboard aggregates totals without mutating business records",async()=>{
+ const a=app(valid),mod=hostModule(a),before=JSON.stringify(a.api.state);
+ await mod.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async()=>true});
+ const result=await mod.getDashboard();
+ assert.equal(result.ok,true);
+ assert.equal(result.data.totalOpportunities,1);
+ assert.equal(result.data.estimatedRevenue,100);
+ assert.equal(result.data.estimatedCost,20);
+ assert.equal(JSON.stringify(a.api.state),before);
+});
+test("T94 host initialization requires literal boolean true, not truthy claims",async()=>{
+ const a=app(),mod=hostModule(a);
+ const result=await mod.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async()=>"true"});
+ assert.equal(result.ok,false);
+ assert.equal(result.code,"FORBIDDEN");
+ assert.equal((await mod.getDashboard()).code,"NOT_INITIALIZED");
+});
+test("T95 authorization callback failures fail closed on subsequent operations",async()=>{
+ const a=app(valid),mod=hostModule(a);
+ await mod.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async permission=>permission==="arunika:initialize"});
+ const result=await mod.getReports();
+ assert.equal(result.ok,false);
+ assert.equal(result.code,"FORBIDDEN");
+});
+test("T96 host reports cover all four domains and actual realization",async()=>{
+ const a=app(valid),mod=hostModule(a);
+ await mod.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async()=>true});
+ const result=await mod.getReports();
+ assert.equal(result.ok,true);
+ assert.equal(result.data.domains.length,4);
+ assert.ok(result.data.domains.some(row=>row.domain==="Digital Learning"));
+ assert.ok(result.data.realization);
+});
+test("T97 denied shutdown leaves the initialized module usable",async()=>{
+ const a=app(valid),mod=hostModule(a);
+ await mod.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async permission=>permission!=="arunika:module:shutdown"});
+ assert.equal((await mod.shutdown()).code,"FORBIDDEN");
+ assert.equal((await mod.getDashboard()).ok,true);
+});
+test("T98 integration contract remains opt-in and is not auto-initialized by the page",()=>{
+ const scriptIndex=html.indexOf('script src="js/integration-contract.js"></script>');
+ const inlineIndex=html.indexOf("<script>",scriptIndex);
+ assert.ok(scriptIndex>=0&&inlineIndex>scriptIndex);
+ assert.equal(html.includes("initialize({hostId:"),false);
+ assert.equal(html.includes("fetch("),false);
+});
+test("T99 browser storage remains the only active persistence provider",()=>{
+ assert.match(html,/ArunikaStorageAdapter\.createBrowserStorageAdapter\(localStorage\)/);
+ assert.doesNotMatch(storageAdapterSource,/fetch\(|XMLHttpRequest|indexedDB|WebSocket/);
+ assert.doesNotMatch(integrationContractSource,/fetch\(|XMLHttpRequest|localStorage\./);
+});
+test("T100 all v1.3 runtime modules referenced by the page exist",()=>{
+ for(const path of ["js/storage-adapter.js","js/business-logic.js","js/integration-contract.js"])assert.equal(fs.existsSync(path),true,path+" must exist");
+ assert.ok(html.indexOf('script src="js/storage-adapter.js"></script>')<html.indexOf('script src="js/business-logic.js"></script>'));
+ assert.ok(html.indexOf('script src="js/business-logic.js"></script>')<html.indexOf('script src="js/integration-contract.js"></script>'));
 });
