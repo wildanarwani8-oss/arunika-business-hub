@@ -10,7 +10,7 @@ Verify that CP-01 through CP-05 work together without regressing standalone ARUN
 | Existing business UI and workflows | T20-T58 | Browser smoke workflow |
 | Domain identity and business logic | T55-T71 | T91 all four stable domain IDs |
 | Browser storage adapter | T72-T80 | T99 browser-only persistence |
-| Host integration boundary | T81-T90 | T93-T98 dashboard, reports, strict authorization, fail-closed, shutdown, opt-in |
+| Host integration boundary | T81-T90 | T93-T103 dashboard, reports, strict authorization, fail-closed, shutdown, opt-in, explicit contract-version compatibility |
 | Runtime module wiring | Existing static checks | T100 module presence and load order |
 
 ## Acceptance gates
@@ -22,8 +22,8 @@ Verify that CP-01 through CP-05 work together without regressing standalone ARUN
 
 ## Test inventory
 - T01-T90: existing data safety, business behavior, schema migration, storage adapter, and host contract regression suite.
-- T91-T100: cross-layer regression checks introduced by CP-06.
+- T91-T103: cross-layer regression checks introduced by CP-06 and Final Polish.
 - Browser smoke: mobile viewport, opportunity create/persist, Founder approval, follow-up start/complete, actual realization, and reload persistence.
 
 ## Status
-Implementation and CI evidence are pending. This document defines the QA gate; it is not a claim that tests have passed.
+Final Polish adds explicit host contract-version negotiation, canonical permission identifiers, and fail-closed authorization exception tests. Static validation and browser automation must pass on the Final Polish head commit before this checkpoint is considered complete. No host connection is activated by these changes.
