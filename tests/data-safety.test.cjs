@@ -9,10 +9,10 @@ const end = html.indexOf("function rupiah", start);
 assert.ok(start >= 0 && end > start, "Data safety core must exist");
 const core = html.slice(start, end);
 const DOMAINS = [
-  {name:"Creative Content Services"},
-  {name:"Digital Learning"},
-  {name:"Business Intelligence"},
-  {name:"Creator Commerce"}
+  {id:"creative_content",name:"Creative Content Services"},
+  {id:"digital_learning",name:"Digital Learning"},
+  {id:"business_intelligence",name:"Business Intelligence"},
+  {id:"creator_commerce",name:"Creator Commerce"}
 ];
 const KEY = "arunika-business-hub-v031";
 const RECOVERY_KEY = KEY + "-recovery";
@@ -374,4 +374,41 @@ test("T53 realization metrics sum only completed records with actual values",()=
 });
 test("T54 actual realization update validates completion and accepts zero values",()=>{
  const a=app(valid);const o=a.api.state.opps[0];assert.equal(a.api.updateActualRealization("one",10,5),false);o.status="Disetujui";o.followUpStatus="Selesai";assert.equal(a.api.updateActualRealization("one",0,0),true);assert.equal(o.actualRevenue,0);assert.equal(o.actualCost,0);assert.equal(a.api.updateActualRealization("one","",0),false);
+});
+
+
+test("T55 legacy opportunities receive permanent domain IDs without changing display names",()=>{
+  const a=app(valid);
+  assert.equal(a.api.state.opps[0].domain,"Digital Learning");
+  assert.equal(a.api.state.opps[0].domainId,"digital_learning");
+});
+
+test("T56 explicit valid domain ID is preserved during normalization",()=>{
+  const a=app(valid);
+  const source=JSON.parse(JSON.stringify(valid));
+  source.opps[0].domainId="digital_learning";
+  const normalized=a.api.cleanState(source);
+  assert.equal(normalized.opps[0].domainId,"digital_learning");
+});
+
+test("T57 domain ID that conflicts with the legacy display name is rejected",()=>{
+  const a=app(valid);
+  const source=JSON.parse(JSON.stringify(valid));
+  source.opps[0].domainId="creator_commerce";
+  assert.throws(()=>a.api.cleanState(source),/identitas domain tidak cocok/);
+});
+
+test("T58 all four legacy domain names map to the approved permanent IDs",()=>{
+  const a=app(valid);
+  const expected=[
+    ["Creative Content Services","creative_content"],
+    ["Digital Learning","digital_learning"],
+    ["Business Intelligence","business_intelligence"],
+    ["Creator Commerce","creator_commerce"]
+  ];
+  for(const [domain,domainId] of expected){
+    const source=JSON.parse(JSON.stringify(valid));
+    source.opps[0].domain=domain;
+    assert.equal(a.api.cleanState(source).opps[0].domainId,domainId);
+  }
 });
