@@ -693,7 +693,7 @@ test("T103 authorization callback exceptions fail closed during initialization a
  assert.equal(failed.ok,false);assert.equal(failed.code,"AUTHORIZATION_UNAVAILABLE");
  assert.equal((await denied.getDashboard()).code,"NOT_INITIALIZED");
  const mod=hostModule(a);let calls=0;
- await mod.initialize({hostId:"renaissance",hostVersion:"1.0",supportedContractVersions:["1.0.0"],authorize:async()=>{calls++;return calls===1}});
+ await mod.initialize({hostId:"renaissance",hostVersion:"1.0",supportedContractVersions:["1.0.0"],authorize:async()=>{calls++;if(calls===1)return true;throw Error("host offline")}});
  const read=await mod.getReports();
  assert.equal(read.ok,false);assert.equal(read.code,"AUTHORIZATION_UNAVAILABLE");
 });
