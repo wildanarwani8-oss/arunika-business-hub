@@ -42,7 +42,7 @@ Standalone, mobile-first Indonesian prototype for ARUNIKA.
 - Import and reset create a separate local recovery backup or quarantine the raw corrupt payload, then verify the stored copy before continuing.
 - Imports reject unknown or missing opportunity statuses; only legacy defaults for missing priority (`medium`) and target date (`empty`) are retained.
 - Saves validate the candidate, preserve the prior valid data, write, read back, and validate again before reporting success.
-- The automated regression suite currently contains T01-T90, covering data safety/recovery, dashboard and Founder decisions, navigation and domain metrics, follow-up lifecycle, cross-domain reporting, activity history, stable domain IDs, and schema migration.
+- The automated regression suite currently contains T01-T100, covering data safety/recovery, dashboard and Founder decisions, navigation and domain metrics, follow-up lifecycle, cross-domain reporting, activity history, stable domain IDs, and schema migration.
 
 ## Run
 Open the repository-root `index.html` in a modern browser, or serve the repository root as a static website (for example, `python -m http.server 8000` from the repository root).
@@ -100,3 +100,10 @@ Open the repository-root `index.html` in a modern browser, or serve the reposito
 - Host integration is a contract seam only. No RENAISSANCE endpoint, credentials, authentication implementation, host storage, network call, backend, external API, or paid service is activated.
 - The existing standalone ARUNIKA interface remains the default runtime; the host module is not initialized automatically. RENAISSANCE remains responsible for identity, authentication, and permission decisions.
 - Regression coverage T81-T90 checks module metadata, initialization validation, per-call authorization, defensive reads, Founder decisions, Safe Mode, shutdown, and standalone compatibility.
+
+
+## v1.3 Regression & QA (CP-06)
+- Adds cross-layer regression checks T91-T100 for the four permanent domain IDs, schema/legacy compatibility, host dashboard aggregation, strict host authorization, fail-closed behavior, report coverage, shutdown authorization, opt-in host initialization, browser-only persistence, and runtime module loading.
+- Keeps the existing T01-T90 data-safety, business-rule, storage-adapter, and integration-contract tests in the same CI gate.
+- The browser smoke workflow remains a separate end-to-end gate for mobile layout, opportunity creation, Founder decision, follow-up completion, realization entry, and persistence after reload.
+- QA acceptance requires both static/data regression and browser automation workflows to pass on the same CP-06 branch head. A green test suite does not authorize merge, deployment, or production integration.
