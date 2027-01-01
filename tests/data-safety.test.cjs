@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 
 const html = fs.readFileSync("index.html", "utf8");
+const businessLogicSource = fs.readFileSync("js/business-logic.js", "utf8");
 const start = html.indexOf('const KEY="arunika-business-hub-v031"');
 const end = html.indexOf("function rupiah", start);
 assert.ok(start >= 0 && end > start, "Data safety core must exist");
@@ -29,7 +30,7 @@ function app(initial, options={}) {
   const statusElement={textContent:"",classList:{toggle(){}}};
   const context = {DOMAINS,localStorage:storage,JSON,Date,Number,String,Array,Object,Set,Error,Math,RegExp,console,log(){},render(){},document:{querySelector(selector){return selector==="#dataStatus"?statusElement:{textContent:"",classList:{toggle(){}}};},querySelectorAll(){return [];} }};
   vm.createContext(context);
-  vm.runInContext(core + '\n;globalThis.api={loadResult,get state(){return state},set state(v){state=v},get safeMode(){return safeMode},get lastGoodState(){return lastGoodState},cleanState,createRecoveryBackup,save,getDomainMetrics,getCrossDomainMetrics,getIntelligenceRecommendations,updateFollowUp,getRealizationMetrics,updateActualRealization,getKeys(){return {KEY,RECOVERY_KEY,CORRUPT_RAW_KEY}},getRaw(k){return localStorage.getItem(k)}};', context);
+  vm.runInContext(businessLogicSource + '\n' + core + '\n;globalThis.api={loadResult,get state(){return state},set state(v){state=v},get safeMode(){return safeMode},get lastGoodState(){return lastGoodState},cleanState,createRecoveryBackup,save,getDomainMetrics,getCrossDomainMetrics,getIntelligenceRecommendations,updateFollowUp,getRealizationMetrics,updateActualRealization,getKeys(){return {KEY,RECOVERY_KEY,CORRUPT_RAW_KEY}},getRaw(k){return localStorage.getItem(k)},businessLogic:ArunikaBusinessLogic};', context);
   return {api:context.api,data,statusElement};
 }
 
@@ -460,3 +461,11 @@ test("T64 failed primary migration write preserves original legacy bytes and ent
  assert.equal(a.api.safeMode,true);
  assert.equal(a.api.getRaw(KEY),legacy);
 });
+
+test("T65 domain metrics use stable IDs and legacy-name compatibility",()=>{const a=app(valid),items=[{...valid.opps[0],domainId:"digital_learning"}],x=a.api.businessLogic.getDomainMetrics("digital_learning",items,DOMAINS),y=a.api.businessLogic.getDomainMetrics("Digital Learning",items,DOMAINS);assert.deepEqual(JSON.parse(JSON.stringify(x)),JSON.parse(JSON.stringify(y)))});
+test("T66 cross-domain metrics use the separated business module",()=>{const a=app(valid),rows=a.api.businessLogic.getCrossDomainMetrics(DOMAINS,valid.opps);assert.equal(rows.length,4);assert.equal(rows.find(x=>x.domain==="Digital Learning").total,1)});
+test("T67 recommendation calculation is pure and deterministic",()=>{const a=app(valid),items=JSON.parse(JSON.stringify(valid.opps)),before=JSON.stringify(items),r=a.api.businessLogic.getIntelligenceRecommendations(items,"2026-12-29");assert.equal(r[0].id,"one");assert.equal(JSON.stringify(items),before)});
+test("T68 follow-up transition validates state and records history",()=>{const a=app(valid),s={opps:[{...valid.opps[0],status:"Disetujui",followUpStatus:"Siap dimulai"}],history:[]};assert.equal(a.api.businessLogic.applyFollowUp(s,"one","start","2027-01-01T00:00:00.000Z"),true);assert.equal(s.opps[0].followUpStatus,"Berjalan");assert.equal(s.history[0].action,"followup_start");assert.equal(a.api.businessLogic.applyFollowUp(s,"one","start","2027-01-01T00:00:00.000Z"),false)});
+test("T69 realization command validates completion and accepts zero",()=>{const a=app(valid),s={opps:[{...valid.opps[0],status:"Disetujui",followUpStatus:"Selesai"}],history:[]};assert.equal(a.api.businessLogic.applyActualRealization(s,"one",0,0),true);assert.equal(s.opps[0].actualRevenue,0);assert.equal(a.api.businessLogic.applyActualRealization(s,"one","",0),false)});
+test("T70 Founder decision command owns approve, defer, and revision transitions",()=>{const a=app(valid),s={opps:[{...valid.opps[0]}],history:[]};assert.equal(a.api.businessLogic.applyFounderDecision(s,"one","revise","Catatan wajib","2027-01-01T00:00:00.000Z"),true);assert.equal(s.opps[0].status,"Perlu revisi");assert.equal(s.history[0].action,"revise");assert.equal(a.api.businessLogic.applyFounderDecision(s,"one","approve","","2027-01-01T00:00:00.000Z"),true);assert.equal(s.opps[0].status,"Disetujui")});
+test("T71 business module loads before the application controller",()=>{assert.match(html,/script src="js\/business-logic\.js"><\/script>\s*<script>/);assert.match(html,/ArunikaBusinessLogic\.applyFounderDecision/)});
