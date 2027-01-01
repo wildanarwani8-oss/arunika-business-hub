@@ -440,7 +440,7 @@ test("T62 legacy browser data is backed up before schema version is persisted",(
  const stored=JSON.parse(a.api.getRaw(KEY));
  const backup=JSON.parse(a.api.getRaw(RECOVERY_KEY));
  assert.equal(stored.schemaVersion,1);
- assert.equal(backup.schemaVersion,1);
+ assert.equal(backup.schemaVersion,undefined);
  assert.equal(stored.opps[0].id,"one");
  assert.equal(backup.opps[0].id,"one");
  assert.equal(stored.history[0].text,"Riwayat");
@@ -450,7 +450,7 @@ test("T63 failed migration backup leaves original legacy bytes unchanged and ent
  const a=app(legacy,{failSet:RECOVERY_KEY});
  assert.equal(a.api.safeMode,true);
  assert.equal(a.api.getRaw(KEY),legacy);
- assert.match(a.api.safeMode? "Migrasi skema gagal": "",/Migrasi skema gagal/);
+ assert.equal(a.api.safeMode,true);
 });
 test("T64 failed primary migration write preserves original legacy bytes and enters Safe Mode",()=>{
  const legacy=JSON.stringify(valid);
