@@ -71,3 +71,12 @@ Open the repository-root `index.html` in a modern browser, or serve the reposito
 - Unknown, future, and invalid schema versions are rejected safely; they are not silently downgraded.
 - The existing storage key is retained. No cloud storage, backend, external API, or paid service is introduced.
 - Regression coverage T59-T64 validates legacy normalization, current schema acceptance, unsupported versions, backup-before-write, and failure safety.
+
+
+## v1.3 Business Logic Separation (CP-03)
+- Domain metrics, cross-domain metrics, realization calculations, deterministic intelligence recommendations, Founder decision transitions, and follow-up transitions move into `js/business-logic.js`.
+- The module owns business rules and state transitions; the HTML layer retains rendering, form interaction, browser storage, and user notifications.
+- Domain calculations use permanent domain IDs while preserving compatibility with legacy display-name records.
+- Calculations remain deterministic and do not mutate opportunity data; state-changing commands validate transitions before recording history.
+- The app remains a standalone static browser prototype. No backend, external API, paid provider, merge, or deployment is introduced.
+- Regression coverage T65-T71 checks domain identity, cross-domain calculations, recommendation purity, follow-up transitions, realization validation, Founder decisions, and module loading.
