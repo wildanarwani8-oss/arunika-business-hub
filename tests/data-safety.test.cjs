@@ -6,6 +6,7 @@ const vm = require("node:vm");
 const html = fs.readFileSync("index.html", "utf8");
 const businessLogicSource = fs.readFileSync("js/business-logic.js", "utf8");
 const storageAdapterSource = fs.readFileSync("js/storage-adapter.js", "utf8");
+const integrationContractSource = fs.readFileSync("js/integration-contract.js", "utf8");
 const start = html.indexOf('const KEY="arunika-business-hub-v031"');
 const end = html.indexOf("function rupiah", start);
 assert.ok(start >= 0 && end > start, "Data safety core must exist");
@@ -31,7 +32,7 @@ function app(initial, options={}) {
   const statusElement={textContent:"",classList:{toggle(){}}};
   const context = {DOMAINS,localStorage:storage,JSON,Date,Number,String,Array,Object,Set,Error,Math,RegExp,console,log(){},render(){},document:{querySelector(selector){return selector==="#dataStatus"?statusElement:{textContent:"",classList:{toggle(){}}};},querySelectorAll(){return [];} }};
   vm.createContext(context);
-  vm.runInContext(storageAdapterSource + '\n' + businessLogicSource + '\nconst storageAdapter=ArunikaStorageAdapter.createBrowserStorageAdapter(localStorage);\n' + core + '\n;globalThis.api={loadResult,get state(){return state},set state(v){state=v},get safeMode(){return safeMode},get lastGoodState(){return lastGoodState},cleanState,createRecoveryBackup,save,getDomainMetrics,getCrossDomainMetrics,getIntelligenceRecommendations,updateFollowUp,getRealizationMetrics,updateActualRealization,getKeys(){return {KEY,RECOVERY_KEY,CORRUPT_RAW_KEY}},getRaw(k){return storageAdapter.read(k)},storageAdapter,businessLogic:ArunikaBusinessLogic};', context);
+  vm.runInContext(integrationContractSource + '\n' + storageAdapterSource + '\n' + businessLogicSource + '\nconst storageAdapter=ArunikaStorageAdapter.createBrowserStorageAdapter(localStorage);\n' + core + '\n;globalThis.api={loadResult,get state(){return state},set state(v){state=v},get safeMode(){return safeMode},get lastGoodState(){return lastGoodState},cleanState,createRecoveryBackup,save,getDomainMetrics,getCrossDomainMetrics,getIntelligenceRecommendations,updateFollowUp,getRealizationMetrics,updateActualRealization,getKeys(){return {KEY,RECOVERY_KEY,CORRUPT_RAW_KEY}},getRaw(k){return storageAdapter.read(k)},storageAdapter,businessLogic:ArunikaBusinessLogic,integrationContract:ArunikaIntegrationContract};', context);
   return {api:context.api,data,statusElement};
 }
 
@@ -515,4 +516,82 @@ test("T79 schema migration backup and primary verification use the adapter",()=>
 test("T80 storage adapter script loads before business logic and app controller",()=>{
  assert.match(html,/script src="js\/storage-adapter\.js"><\/script>\s*<script src="js\/business-logic\.js"><\/script>/);
  assert.match(html,/ArunikaStorageAdapter\.createBrowserStorageAdapter\(localStorage\)/);
+});
+
+
+function hostModule(a){
+ return a.api.integrationContract.createModule({
+  getState:()=>a.api.state,
+  getSafeMode:()=>a.api.safeMode,
+  save:()=>a.api.save(),
+  businessLogic:a.api.businessLogic,
+  domains:DOMAINS
+ });
+}
+test("T81 integration contract exposes stable module identity and capabilities",()=>{
+ const a=app(),info=a.api.integrationContract.getModuleInfo();
+ assert.equal(info.id,"arunika-business-hub");assert.equal(info.contractVersion,"1.0.0");
+ assert.equal(info.standaloneSupported,true);assert.equal(info.hostAuthenticationRequired,true);
+ assert.ok(info.capabilities.includes("decision:submit"));
+});
+test("T82 host initialization requires explicit host identity and authorization callback",async()=>{
+ const a=app(),mod=hostModule(a);
+ assert.equal((await mod.initialize({})).code,"INVALID_HOST_CONTEXT");
+ const denied=hostModule(a);
+ assert.equal((await denied.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async()=>false})).code,"FORBIDDEN");
+});
+test("T83 every host read operation requests its own permission",async()=>{
+ const a=app(valid),calls=[],mod=hostModule(a);
+ const initialized=await mod.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async permission=>{calls.push(permission);return true}});
+ assert.equal(initialized.ok,true);
+ assert.equal((await mod.getDashboard()).ok,true);
+ assert.equal((await mod.getOpportunities()).ok,true);
+ assert.equal((await mod.getReports()).ok,true);
+ assert.deepEqual(calls,["arunika:initialize","arunika:dashboard:read","arunika:opportunities:read","arunika:reports:read"]);
+});
+test("T84 denied host permission blocks the requested read",async()=>{
+ const a=app(valid),mod=hostModule(a);
+ await mod.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async permission=>permission==="arunika:initialize"});
+ const result=await mod.getOpportunities();
+ assert.equal(result.ok,false);assert.equal(result.code,"FORBIDDEN");
+});
+test("T85 opportunity reads return defensive copies",async()=>{
+ const a=app(valid),mod=hostModule(a);
+ await mod.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async()=>true});
+ const result=await mod.getOpportunities();result.data[0].title="diubah dari host";
+ assert.equal(a.api.state.opps[0].title,"Peluang uji");
+});
+test("T86 submitDecision rechecks host permission and persists valid Founder decision",async()=>{
+ const a=app(valid),calls=[],mod=hostModule(a);
+ await mod.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async permission=>{calls.push(permission);return true}});
+ const result=await mod.submitDecision({opportunityId:"one",action:"approve"});
+ assert.equal(result.ok,true);assert.equal(result.data.status,"Disetujui");
+ assert.equal(JSON.parse(a.api.getRaw(KEY)).opps[0].status,"Disetujui");
+ assert.ok(calls.includes("arunika:decision:submit"));
+});
+test("T87 host decision is blocked while application is in Safe Mode",async()=>{
+ const a=app("{broken"),mod=hostModule(a);
+ await mod.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async()=>true});
+ const result=await mod.submitDecision({opportunityId:"one",action:"approve"});
+ assert.equal(result.ok,false);assert.equal(result.code,"SAFE_MODE");
+});
+test("T88 shutdown requires host authorization and disables subsequent calls",async()=>{
+ const a=app(valid),mod=hostModule(a);
+ await mod.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async permission=>permission!=="arunika:module:shutdown"});
+ assert.equal((await mod.shutdown()).code,"FORBIDDEN");
+ const allowed=hostModule(a);
+ await allowed.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async()=>true});
+ assert.equal((await allowed.shutdown()).ok,true);
+ assert.equal((await allowed.getDashboard()).code,"NOT_INITIALIZED");
+});
+test("T89 invalid host decisions are rejected before business-state mutation",async()=>{
+ const a=app(valid),mod=hostModule(a),before=JSON.stringify(a.api.state);
+ await mod.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async()=>true});
+ const result=await mod.submitDecision({opportunityId:"one",action:"delete"});
+ assert.equal(result.code,"INVALID_REQUEST");assert.equal(JSON.stringify(a.api.state),before);
+});
+test("T90 integration contract loads without initializing host and standalone UI remains available",()=>{
+ assert.match(html,/script src="js\\/integration-contract\\.js"><\\/script>/);
+ assert.match(html,/data-tab="ringkasan"/);assert.match(html,/data-tab="peluang"/);
+ assert.doesNotMatch(html,/ArunikaIntegrationContract\\.createModule\\(/);
 });
