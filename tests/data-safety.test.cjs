@@ -277,7 +277,7 @@ test("T36 save without backup option does not create a second recovery backup",(
   a.api.state={opps:[],history:[]};
   assert.equal(a.api.save({backup:false}),true);
   assert.equal(a.api.getRaw(RECOVERY_KEY),null);
-  assert.deepEqual(JSON.parse(a.api.getRaw(KEY)),{opps:[],history:[]});
+  assert.deepEqual(JSON.parse(a.api.getRaw(KEY)),{schemaVersion:1,opps:[],history:[]});
 });
 
 test("T37 failed read-back rolls the primary key back to the prior valid bytes",()=>{
@@ -432,7 +432,7 @@ test("T60 current schema version 1 is accepted without losing opportunity or his
 test("T61 unknown, future, and invalid schema versions are rejected safely",()=>{
  const a=app(valid);
  for(const version of [0,2,-1,"1",null]){
-  const source={schemaVersion:version,...JSON.parse(JSON.stringify(valid))};
+  const source={...JSON.parse(JSON.stringify(valid)),schemaVersion:version};
   assert.throws(()=>a.api.cleanState(source),/Versi skema data tidak didukung/);
  }
 });
