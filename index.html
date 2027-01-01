@@ -27,6 +27,7 @@ button.metric-link{width:100%;text-align:left;border:1px solid var(--line);borde
 <dialog id="editDialog" style="border:0;border-radius:16px;padding:20px;width:min(92vw,520px)"><form id="editForm" class="stack"><h2>Edit peluang bisnis</h2><input type="hidden" id="editId"><div class="field"><label for="editTitle">Nama peluang</label><input id="editTitle" maxlength="120" required></div><div class="field"><label for="editRevenue">Estimasi pendapatan (Rp)</label><input id="editRevenue" type="number" min="0" max="1000000000000" required></div><div class="field"><label for="editCost">Estimasi biaya (Rp)</label><input id="editCost" type="number" min="0" max="1000000000000" required></div><div class="field"><label for="editPriority">Prioritas</label><select id="editPriority"><option value="high">Tinggi</option><option value="medium">Sedang</option><option value="low">Rendah</option></select></div><div class="field"><label for="editDueDate">Target tanggal (opsional)</label><input id="editDueDate" type="date"></div><div class="field"><label for="editNote">Catatan</label><textarea id="editNote" maxlength="1000"></textarea></div><div class="actions"><button class="btn primary" type="submit">Simpan perubahan</button><button class="btn" type="button" id="cancelEdit">Batal</button></div></form></dialog>
 <footer>ARUNIKA Business Hub v1.3 · Prototipe simulasi · Tidak terhubung ke AINUN CORE asli</footer>
 </main>
+<script src="js/storage-adapter.js"></script>
 <script src="js/business-logic.js"></script>
 <script>
 const DOMAINS=[
@@ -35,6 +36,7 @@ const DOMAINS=[
 {id:"business_intelligence",name:"Business Intelligence",desc:"Laporan, insight, dan analisis bisnis.",tip:"Mulai dari satu laporan sederhana berbasis data contoh yang mudah dipahami."},
 {id:"creator_commerce",name:"Creator Commerce",desc:"Produk digital dan kanal penjualan kreator.",tip:"Validasi satu produk digital dan ukur minat sebelum memperluas katalog."}
 ];
+const storageAdapter=ArunikaStorageAdapter.createBrowserStorageAdapter(localStorage);
 const KEY="arunika-business-hub-v031"; // Key lama dipertahankan agar data v0.5.1/v0.6.0 tetap terbaca.
 const RECOVERY_KEY=KEY+"-recovery";
 const CORRUPT_RAW_KEY=KEY+"-corrupt-raw";
@@ -57,7 +59,7 @@ function cleanState(x){
 }
 function load(){
  let raw;
- try{raw=localStorage.getItem(KEY)}catch(e){return {mode:"UNAVAILABLE",state:cloneState(seed),raw:null,error:"Penyimpanan browser tidak dapat diakses"}}
+ try{raw=storageAdapter.read(KEY)}catch(e){return {mode:"UNAVAILABLE",state:cloneState(seed),raw:null,error:"Penyimpanan browser tidak dapat diakses"}}
  if(raw===null)return {mode:"EMPTY",state:cloneState(seed),raw:null};
  try{return {mode:"VALID",state:cleanState(JSON.parse(raw)),raw}}
  catch(e){return {mode:"CORRUPT",state:cloneState(seed),raw,error:e.message||"Data tersimpan rusak"}}
@@ -70,14 +72,14 @@ let rawStoredData=loadResult.raw;
 let lastGoodState=loadResult.mode==="VALID"?cloneState(loadResult.state):(loadResult.mode==="EMPTY"?cloneState(seed):null);
 function createRecoveryBackup(){
  try{
-  const raw=localStorage.getItem(KEY);
-  if(raw===null){const snapshot=JSON.stringify(lastGoodState||seed);localStorage.setItem(RECOVERY_KEY,snapshot);if(localStorage.getItem(RECOVERY_KEY)!==snapshot)throw Error("Verifikasi backup kosong gagal");return true}
+  const raw=storageAdapter.read(KEY);
+  if(raw===null){const snapshot=JSON.stringify(lastGoodState||seed);storageAdapter.write(RECOVERY_KEY,snapshot);if(storageAdapter.read(RECOVERY_KEY)!==snapshot)throw Error("Verifikasi backup kosong gagal");return true}
   let valid;
   try{valid=cleanState(JSON.parse(raw))}
-  catch(validationError){localStorage.setItem(CORRUPT_RAW_KEY,raw);if(localStorage.getItem(CORRUPT_RAW_KEY)!==raw)throw Error("Karantina data rusak gagal");return true}
+  catch(validationError){storageAdapter.write(CORRUPT_RAW_KEY,raw);if(storageAdapter.read(CORRUPT_RAW_KEY)!==raw)throw Error("Karantina data rusak gagal");return true}
   const snapshot=JSON.stringify(valid);
-  localStorage.setItem(RECOVERY_KEY,snapshot);
-  if(localStorage.getItem(RECOVERY_KEY)!==snapshot)throw Error("Verifikasi backup gagal");
+  storageAdapter.write(RECOVERY_KEY,snapshot);
+  if(storageAdapter.read(RECOVERY_KEY)!==snapshot)throw Error("Verifikasi backup gagal");
   return true;
  }catch(e){throw Error("Backup pemulihan gagal: "+(e.message||"penyimpanan tidak tersedia"))}
 }
@@ -89,17 +91,17 @@ function migrateStoredSchema(){
  const originalRaw=rawStoredData;
  try{
   const migrated=cleanState(parsed);
-  localStorage.setItem(RECOVERY_KEY,originalRaw);
-  if(localStorage.getItem(RECOVERY_KEY)!==originalRaw)throw Error("Verifikasi backup migrasi gagal");
+  storageAdapter.write(RECOVERY_KEY,originalRaw);
+  if(storageAdapter.read(RECOVERY_KEY)!==originalRaw)throw Error("Verifikasi backup migrasi gagal");
   const serialized=JSON.stringify(migrated);
-  localStorage.setItem(KEY,serialized);
-  const written=localStorage.getItem(KEY);
+  storageAdapter.write(KEY,serialized);
+  const written=storageAdapter.read(KEY);
   if(written!==serialized)throw Error("Verifikasi migrasi gagal");
   state=cleanState(JSON.parse(written));
   lastGoodState=cloneState(state);
   rawStoredData=null;
  }catch(e){
-  try{localStorage.setItem(KEY,originalRaw);if(localStorage.getItem(KEY)!==originalRaw)throw Error("Rollback migrasi gagal")}
+  try{storageAdapter.write(KEY,originalRaw);if(storageAdapter.read(KEY)!==originalRaw)throw Error("Rollback migrasi gagal")}
   catch(rollbackError){safeMode=true;safeReason="Migrasi skema gagal dan rollback tidak dapat diverifikasi: "+(rollbackError.message||"penyimpanan tidak tersedia");rawStoredData=originalRaw;return}
   safeMode=true;safeReason="Migrasi skema gagal; data lama dipertahankan: "+(e.message||"kesalahan penyimpanan");rawStoredData=originalRaw;
  }
@@ -111,13 +113,13 @@ function save(options={}) {
  let previousRaw=null,previousRawRead=false,primaryWriteAttempted=false;
  try{
   cleanState(candidate);
-  previousRaw=localStorage.getItem(KEY);
+  previousRaw=storageAdapter.read(KEY);
   previousRawRead=true;
   if(createBackup)createRecoveryBackup();
   const serialized=JSON.stringify(candidate);
-  localStorage.setItem(KEY,serialized);
+  storageAdapter.write(KEY,serialized);
   primaryWriteAttempted=true;
-  const written=localStorage.getItem(KEY);
+  const written=storageAdapter.read(KEY);
   if(written!==serialized)throw Error("Verifikasi baca ulang gagal");
   const verified=cleanState(JSON.parse(written));
   state=verified;lastGoodState=cloneState(verified);safeMode=false;safeReason="";rawStoredData=null;
@@ -126,9 +128,9 @@ function save(options={}) {
   let rollbackMessage="";
   if(primaryWriteAttempted&&previousRawRead){
    try{
-    if(previousRaw===null)localStorage.removeItem(KEY);
-    else localStorage.setItem(KEY,previousRaw);
-    if(localStorage.getItem(KEY)!==previousRaw)throw Error("Verifikasi rollback gagal");
+    if(previousRaw===null)storageAdapter.remove(KEY);
+    else storageAdapter.write(KEY,previousRaw);
+    if(storageAdapter.read(KEY)!==previousRaw)throw Error("Verifikasi rollback gagal");
    }catch(rollbackError){rollbackMessage=" Rollback penyimpanan juga gagal: "+(rollbackError.message||"penyimpanan tidak tersedia")+". Jangan tutup halaman sebelum mengekspor data yang masih tersedia."}
   }
   if(previous){state=previous}else{state=cloneState(seed);safeMode=true;safeReason=e.message||"Penyimpanan gagal"}
