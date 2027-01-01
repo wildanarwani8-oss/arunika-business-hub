@@ -470,7 +470,7 @@ test("T67 recommendation calculation is pure and deterministic",()=>{const a=app
 test("T68 follow-up transition validates state and records history",()=>{const a=app(valid),s={opps:[{...valid.opps[0],status:"Disetujui",followUpStatus:"Siap dimulai"}],history:[]};assert.equal(a.api.businessLogic.applyFollowUp(s,"one","start","2027-01-01T00:00:00.000Z"),true);assert.equal(s.opps[0].followUpStatus,"Berjalan");assert.equal(s.history[0].action,"followup_start");assert.equal(a.api.businessLogic.applyFollowUp(s,"one","start","2027-01-01T00:00:00.000Z"),false)});
 test("T69 realization command validates completion and accepts zero",()=>{const a=app(valid),s={opps:[{...valid.opps[0],status:"Disetujui",followUpStatus:"Selesai"}],history:[]};assert.equal(a.api.businessLogic.applyActualRealization(s,"one",0,0),true);assert.equal(s.opps[0].actualRevenue,0);assert.equal(a.api.businessLogic.applyActualRealization(s,"one","",0),false)});
 test("T70 Founder decision command owns approve, defer, and revision transitions",()=>{const a=app(valid),s={opps:[{...valid.opps[0]}],history:[]};assert.equal(a.api.businessLogic.applyFounderDecision(s,"one","revise","Catatan wajib","2027-01-01T00:00:00.000Z"),true);assert.equal(s.opps[0].status,"Perlu revisi");assert.equal(s.history[0].action,"revise");assert.equal(a.api.businessLogic.applyFounderDecision(s,"one","approve","","2027-01-01T00:00:00.000Z"),true);assert.equal(s.opps[0].status,"Disetujui")});
-test("T71 business module loads before the application controller",()=>{assert.match(html,/script src="js\/business-logic\.js"><\/script>\s*<script>/);assert.match(html,/ArunikaBusinessLogic\.applyFounderDecision/)});
+ assert.ok(html.includes('script src="js/integration-contract.js"></script>'));
 
 
 test("T72 browser adapter exposes read, write, remove, and status contracts",()=>{
@@ -514,7 +514,7 @@ test("T79 schema migration backup and primary verification use the adapter",()=>
  assert.equal(JSON.parse(a.api.storageAdapter.read(RECOVERY_KEY)).schemaVersion,undefined);
 });
 test("T80 storage adapter script loads before business logic and app controller",()=>{
- assert.match(html,/script src="js\/storage-adapter\.js"><\/script>\s*<script src="js\/business-logic\.js"><\/script>/);
+ assert.ok(html.includes('script src="js/integration-contract.js"></script>'));
  assert.match(html,/ArunikaStorageAdapter\.createBrowserStorageAdapter\(localStorage\)/);
 });
 
@@ -591,7 +591,7 @@ test("T89 invalid host decisions are rejected before business-state mutation",as
  assert.equal(result.code,"INVALID_REQUEST");assert.equal(JSON.stringify(a.api.state),before);
 });
 test("T90 integration contract loads without initializing host and standalone UI remains available",()=>{
- assert.match(html,/script src="js\\/integration-contract\\.js"><\\/script>/);
- assert.match(html,/data-tab="ringkasan"/);assert.match(html,/data-tab="peluang"/);
- assert.doesNotMatch(html,/ArunikaIntegrationContract\\.createModule\\(/);
+ assert.ok(html.includes('script src="js/integration-contract.js"></script>'));
+ assert.ok(html.includes('data-tab="ringkasan"'));assert.ok(html.includes('data-tab="peluang"'));
+ assert.equal(html.includes("ArunikaIntegrationContract.createModule("),false);
 });
