@@ -4,7 +4,7 @@ const MODULE_INFO=Object.freeze({
  name:"ARUNIKA Business Hub",
  version:"1.3.0",
  contractVersion:"1.0.0",
- capabilities:Object.freeze(["dashboard:read","opportunities:read","reports:read","decision:submit"]),
+ capabilities:Object.freeze(["arunika:dashboard:read","arunika:opportunities:read","arunika:reports:read","arunika:decision:submit","arunika:module:shutdown"]),
  standaloneSupported:true,
  hostAuthenticationRequired:true
 });
@@ -23,8 +23,9 @@ function createModule(dependencies){
  function getModuleInfo(){return copy(MODULE_INFO)}
  async function initialize(context){
   if(initialized)return {ok:false,code:"ALREADY_INITIALIZED",message:"Modul sudah aktif."};
-  if(!context||typeof context!=="object"||typeof context.hostId!=="string"||!context.hostId.trim()||typeof context.hostVersion!=="string"||!context.hostVersion.trim()||typeof context.authorize!=="function")return {ok:false,code:"INVALID_HOST_CONTEXT",message:"Host wajib memberikan hostId, hostVersion, dan fungsi authorize."};
-  hostContext={hostId:context.hostId,hostVersion:context.hostVersion,authorize:context.authorize};
+  if(!context||typeof context!=="object"||typeof context.hostId!=="string"||!context.hostId.trim()||typeof context.hostVersion!=="string"||!context.hostVersion.trim()||!Array.isArray(context.supportedContractVersions)||typeof context.authorize!=="function")return {ok:false,code:"INVALID_HOST_CONTEXT",message:"Host wajib memberikan hostId, hostVersion, supportedContractVersions, dan fungsi authorize."};
+  if(!context.supportedContractVersions.includes(MODULE_INFO.contractVersion))return {ok:false,code:"INCOMPATIBLE_HOST",message:"Host belum menyatakan dukungan untuk kontrak ARUNIKA "+MODULE_INFO.contractVersion+"."};
+  hostContext={hostId:context.hostId,hostVersion:context.hostVersion,supportedContractVersions:context.supportedContractVersions.slice(),authorize:context.authorize};
   try{
    if(await hostContext.authorize("arunika:initialize",null)!==true){hostContext=null;return {ok:false,code:"FORBIDDEN",message:"Host tidak mengizinkan inisialisasi ARUNIKA."}}
   }catch(error){hostContext=null;return {ok:false,code:"AUTHORIZATION_UNAVAILABLE",message:"Verifikasi inisialisasi host gagal."}}
