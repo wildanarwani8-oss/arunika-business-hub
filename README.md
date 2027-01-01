@@ -80,3 +80,12 @@ Open the repository-root `index.html` in a modern browser, or serve the reposito
 - Calculations remain deterministic and do not mutate opportunity data; state-changing commands validate transitions before recording history.
 - The app remains a standalone static browser prototype. No backend, external API, paid provider, merge, or deployment is introduced.
 - Regression coverage T65-T71 checks domain identity, cross-domain calculations, recommendation purity, follow-up transitions, realization validation, Founder decisions, and module loading.
+
+
+## v1.3 Storage Adapter (CP-04)
+- Routes application persistence through the `ArunikaStorageAdapter` boundary instead of calling browser `localStorage` methods from the application data-safety core.
+- Defines a small storage contract: `read(key)`, `write(key, value)`, `remove(key)`, and `getStatus()`.
+- Ships a browser-local-storage adapter as the only active implementation. Existing primary, recovery, and corrupt-raw keys remain unchanged.
+- Keeps backup creation, migration ordering, read-back verification, rollback, quarantine, and Safe Mode orchestration in the application layer, now using the adapter boundary.
+- Provides a future host-adapter seam for RENAISSANCE without activating host storage or adding a backend, cloud service, external API, or paid dependency.
+- Regression coverage T72-T80 checks the adapter contract, unavailable storage reporting, invalid adapter rejection, decoupling, and preservation of backup, migration, and rollback safeguards.
