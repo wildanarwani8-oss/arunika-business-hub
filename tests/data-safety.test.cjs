@@ -595,3 +595,79 @@ test("T90 integration contract loads without initializing host and standalone UI
  assert.ok(html.includes('data-tab="ringkasan"'));assert.ok(html.includes('data-tab="peluang"'));
  assert.equal(html.includes("ArunikaIntegrationContract.createModule("),false);
 });
+
+
+// CP-06: cross-checks across schema, domain identity, storage, and host boundary.
+test("T91 all four permanent domain IDs normalize consistently",()=>{
+ const a=app();
+ const records=DOMAINS.map((domain,index)=>({id:"domain-"+index,title:"Peluang "+index,domain:domain.name,revenue:100+index,cost:20,status:"Menunggu keputusan"}));
+ const normalized=a.api.cleanState({schemaVersion:1,opps:records,history:[]});
+ assert.deepEqual(normalized.opps.map(item=>item.domainId),DOMAINS.map(item=>item.id));
+ assert.deepEqual(normalized.opps.map(item=>item.domain),DOMAINS.map(item=>item.name));
+});
+test("T92 schema version and legacy domain compatibility survive save and reload",()=>{
+ const a=app(valid);
+ assert.equal(a.api.state.schemaVersion,1);
+ assert.equal(a.api.state.opps[0].domainId,"digital_learning");
+ assert.equal(a.api.save(),true);
+ const reloaded=app(a.api.getRaw(KEY));
+ assert.equal(reloaded.api.loadResult.mode,"VALID");
+ assert.equal(reloaded.api.state.schemaVersion,1);
+ assert.equal(reloaded.api.state.opps[0].domain,"Digital Learning");
+});
+test("T93 host dashboard aggregates totals without mutating business records",async()=>{
+ const a=app(valid),mod=hostModule(a),before=JSON.stringify(a.api.state);
+ await mod.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async()=>true});
+ const result=await mod.getDashboard();
+ assert.equal(result.ok,true);
+ assert.equal(result.data.totalOpportunities,1);
+ assert.equal(result.data.estimatedRevenue,100);
+ assert.equal(result.data.estimatedCost,20);
+ assert.equal(JSON.stringify(a.api.state),before);
+});
+test("T94 host initialization requires literal boolean true, not truthy claims",async()=>{
+ const a=app(),mod=hostModule(a);
+ const result=await mod.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async()=>"true"});
+ assert.equal(result.ok,false);
+ assert.equal(result.code,"FORBIDDEN");
+ assert.equal((await mod.getDashboard()).code,"NOT_INITIALIZED");
+});
+test("T95 authorization callback failures fail closed on subsequent operations",async()=>{
+ const a=app(valid),mod=hostModule(a);
+ await mod.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async permission=>permission==="arunika:initialize"});
+ const result=await mod.getReports();
+ assert.equal(result.ok,false);
+ assert.equal(result.code,"FORBIDDEN");
+});
+test("T96 host reports cover all four domains and actual realization",async()=>{
+ const a=app(valid),mod=hostModule(a);
+ await mod.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async()=>true});
+ const result=await mod.getReports();
+ assert.equal(result.ok,true);
+ assert.equal(result.data.domains.length,4);
+ assert.ok(result.data.domains.some(row=>row.domain==="Digital Learning"));
+ assert.ok(result.data.realization);
+});
+test("T97 denied shutdown leaves the initialized module usable",async()=>{
+ const a=app(valid),mod=hostModule(a);
+ await mod.initialize({hostId:"renaissance",hostVersion:"1.0",authorize:async permission=>permission!=="arunika:module:shutdown"});
+ assert.equal((await mod.shutdown()).code,"FORBIDDEN");
+ assert.equal((await mod.getDashboard()).ok,true);
+});
+test("T98 integration contract remains opt-in and is not auto-initialized by the page",()=>{
+ const scriptIndex=html.indexOf('script src="js/integration-contract.js"></script>');
+ const inlineIndex=html.indexOf("<script>",scriptIndex);
+ assert.ok(scriptIndex>=0&&inlineIndex>scriptIndex);
+ assert.equal(html.includes("initialize({hostId:"),false);
+ assert.equal(html.includes("fetch("),false);
+});
+test("T99 browser storage remains the only active persistence provider",()=>{
+ assert.match(html,/ArunikaStorageAdapter\.createBrowserStorageAdapter\(localStorage\)/);
+ assert.doesNotMatch(storageAdapterSource,/fetch\(|XMLHttpRequest|indexedDB|WebSocket/);
+ assert.doesNotMatch(integrationContractSource,/fetch\(|XMLHttpRequest|localStorage\./);
+});
+test("T100 all v1.3 runtime modules referenced by the page exist",()=>{
+ for(const path of ["js/storage-adapter.js","js/business-logic.js","js/integration-contract.js"])assert.equal(fs.existsSync(path),true,path+" must exist");
+ assert.ok(html.indexOf('script src="js/storage-adapter.js"></script>')<html.indexOf('script src="js/business-logic.js"></script>'));
+ assert.ok(html.indexOf('script src="js/business-logic.js"></script>')<html.indexOf('script src="js/integration-contract.js"></script>'));
+});
