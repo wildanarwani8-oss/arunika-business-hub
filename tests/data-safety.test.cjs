@@ -17,7 +17,7 @@ const DOMAINS = [
 const KEY = "arunika-business-hub-v031";
 const RECOVERY_KEY = KEY + "-recovery";
 const CORRUPT_RAW_KEY = KEY + "-corrupt-raw";
-const valid = {opps:[{id:"one",title:"Peluang uji",domain:"Digital Learning",revenue:100,cost:20,priority:"high",dueDate:"",status:"Menunggu keputusan",note:"",revision:""}],history:[{at:"2026-12-28T00:00:00.000Z",text:"Riwayat"}]};
+const valid = {schemaVersion:1,opps:[{id:"one",title:"Peluang uji",domain:"Digital Learning",revenue:100,cost:20,priority:"high",dueDate:"",status:"Menunggu keputusan",note:"",revision:""}],history:[{at:"2026-12-28T00:00:00.000Z",text:"Riwayat"}]};
 function app(initial, options={}) {
   const data = new Map();
   if (initial !== undefined) data.set(KEY, typeof initial === "string" ? initial : JSON.stringify(initial));
@@ -33,7 +33,7 @@ function app(initial, options={}) {
   return {api:context.api,data,statusElement};
 }
 
-test("T01 VALID: data lama yang sah dibaca",()=>{const a=app(valid);assert.equal(a.api.loadResult.mode,"VALID");assert.equal(a.api.state.opps.length,1)});
+test("T01 VALID: data skema saat ini yang sah dibaca",()=>{const a=app(valid);assert.equal(a.api.loadResult.mode,"VALID");assert.equal(a.api.state.opps.length,1)});
 test("T02 EMPTY: storage kosong memakai seed",()=>{const a=app();assert.equal(a.api.loadResult.mode,"EMPTY");assert.equal(a.api.state.opps.length,0)});
 test("T03 CORRUPT: JSON rusak masuk Safe Mode",()=>{const a=app("{bad");assert.equal(a.api.loadResult.mode,"CORRUPT");assert.equal(a.api.safeMode,true)});
 test("T04 struktur tidak valid ditolak",()=>{const a=app({opps:{},history:[]});assert.equal(a.api.loadResult.mode,"CORRUPT")});
@@ -416,7 +416,8 @@ test("T58 all four legacy domain names map to the approved permanent IDs",()=>{
 
 test("T59 legacy v1.2 data receives schemaVersion 1 during normalization",()=>{
  const a=app(valid);
- const normalized=a.api.cleanState(valid);
+ const legacy={opps:JSON.parse(JSON.stringify(valid.opps)),history:JSON.parse(JSON.stringify(valid.history))};
+ const normalized=a.api.cleanState(legacy);
  assert.equal(normalized.schemaVersion,1);
  assert.equal(normalized.opps[0].domainId,"digital_learning");
 });
@@ -436,7 +437,8 @@ test("T61 unknown, future, and invalid schema versions are rejected safely",()=>
  }
 });
 test("T62 legacy browser data is backed up before schema version is persisted",()=>{
- const a=app(valid);
+ const legacy={opps:JSON.parse(JSON.stringify(valid.opps)),history:JSON.parse(JSON.stringify(valid.history))};
+ const a=app(legacy);
  const stored=JSON.parse(a.api.getRaw(KEY));
  const backup=JSON.parse(a.api.getRaw(RECOVERY_KEY));
  assert.equal(stored.schemaVersion,1);
@@ -446,14 +448,14 @@ test("T62 legacy browser data is backed up before schema version is persisted",(
  assert.equal(stored.history[0].text,"Riwayat");
 });
 test("T63 failed migration backup leaves original legacy bytes unchanged and enters Safe Mode",()=>{
- const legacy=JSON.stringify(valid);
+ const legacy=JSON.stringify({opps:JSON.parse(JSON.stringify(valid.opps)),history:JSON.parse(JSON.stringify(valid.history))});
  const a=app(legacy,{failSet:RECOVERY_KEY});
  assert.equal(a.api.safeMode,true);
  assert.equal(a.api.getRaw(KEY),legacy);
  assert.equal(a.api.safeMode,true);
 });
 test("T64 failed primary migration write preserves original legacy bytes and enters Safe Mode",()=>{
- const legacy=JSON.stringify(valid);
+ const legacy=JSON.stringify({opps:JSON.parse(JSON.stringify(valid.opps)),history:JSON.parse(JSON.stringify(valid.history))});
  const a=app(legacy,{failSet:KEY});
  assert.equal(a.api.safeMode,true);
  assert.equal(a.api.getRaw(KEY),legacy);
