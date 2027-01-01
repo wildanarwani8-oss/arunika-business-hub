@@ -42,7 +42,7 @@ Standalone, mobile-first Indonesian prototype for ARUNIKA.
 - Import and reset create a separate local recovery backup or quarantine the raw corrupt payload, then verify the stored copy before continuing.
 - Imports reject unknown or missing opportunity statuses; only legacy defaults for missing priority (`medium`) and target date (`empty`) are retained.
 - Saves validate the candidate, preserve the prior valid data, write, read back, and validate again before reporting success.
-- The automated regression suite contains T01-T64, covering data safety/recovery, dashboard and Founder decisions, navigation and domain metrics, follow-up lifecycle, cross-domain reporting, activity history, stable domain IDs, and schema migration.
+- The automated regression suite currently contains T01-T90, covering data safety/recovery, dashboard and Founder decisions, navigation and domain metrics, follow-up lifecycle, cross-domain reporting, activity history, stable domain IDs, and schema migration.
 
 ## Run
 Open the repository-root `index.html` in a modern browser, or serve the repository root as a static website (for example, `python -m http.server 8000` from the repository root).
@@ -89,3 +89,14 @@ Open the repository-root `index.html` in a modern browser, or serve the reposito
 - Keeps backup creation, migration ordering, read-back verification, rollback, quarantine, and Safe Mode orchestration in the application layer, now using the adapter boundary.
 - Provides a future host-adapter seam for RENAISSANCE without activating host storage or adding a backend, cloud service, external API, or paid dependency.
 - Regression coverage T72-T80 checks the adapter contract, unavailable storage reporting, invalid adapter rejection, decoupling, and preservation of backup, migration, and rollback safeguards.
+
+
+## v1.3 Host Integration Contract (CP-05)
+- Adds `js/integration-contract.js` and a versioned module descriptor: `arunika-business-hub`, module version `1.3.0`, contract version `1.0.0`.
+- Host-facing methods: `getModuleInfo()`, `initialize(context)`, `getDashboard()`, `getOpportunities()`, `submitDecision(request)`, `getReports()`, and `shutdown()`.
+- The host context must provide `hostId`, `hostVersion`, and an `authorize(permission, resource)` function. The host authorization callback must return boolean `true`; missing, denied, or failed authorization is rejected.
+- Permission checks are repeated for initialization, each dashboard/opportunity/report read, every Founder decision submission, and shutdown. ARUNIKA does not accept browser identity or caller-supplied role claims as proof of authorization.
+- Read results are defensive copies. Decision submission is limited to approve, defer, and revise actions, validated by the existing business-logic module, blocked in Safe Mode, and persisted through the current storage path.
+- Host integration is a contract seam only. No RENAISSANCE endpoint, credentials, authentication implementation, host storage, network call, backend, external API, or paid service is activated.
+- The existing standalone ARUNIKA interface remains the default runtime; the host module is not initialized automatically. RENAISSANCE remains responsible for identity, authentication, and permission decisions.
+- Regression coverage T81-T90 checks module metadata, initialization validation, per-call authorization, defensive reads, Founder decisions, Safe Mode, shutdown, and standalone compatibility.
