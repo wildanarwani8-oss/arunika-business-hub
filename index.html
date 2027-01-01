@@ -88,7 +88,8 @@ function migrateStoredSchema(){
  const originalRaw=rawStoredData;
  try{
   const migrated=cleanState(parsed);
-  createRecoveryBackup();
+  localStorage.setItem(RECOVERY_KEY,originalRaw);
+  if(localStorage.getItem(RECOVERY_KEY)!==originalRaw)throw Error("Verifikasi backup migrasi gagal");
   const serialized=JSON.stringify(migrated);
   localStorage.setItem(KEY,serialized);
   const written=localStorage.getItem(KEY);
