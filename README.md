@@ -42,7 +42,7 @@ Standalone, mobile-first Indonesian prototype for ARUNIKA.
 - Import and reset create a separate local recovery backup or quarantine the raw corrupt payload, then verify the stored copy before continuing.
 - Imports reject unknown or missing opportunity statuses; only legacy defaults for missing priority (`medium`) and target date (`empty`) are retained.
 - Saves validate the candidate, preserve the prior valid data, write, read back, and validate again before reporting success.
-- The complete automated regression suite currently contains T01-T54, covering data safety/recovery, dashboard and Founder decisions, navigation and domain metrics, follow-up lifecycle, cross-domain reporting, and activity history.
+- The automated regression suite contains T01-T64, covering data safety/recovery, dashboard and Founder decisions, navigation and domain metrics, follow-up lifecycle, cross-domain reporting, activity history, stable domain IDs, and schema migration.
 
 ## Run
 Open the repository-root `index.html` in a modern browser, or serve the repository root as a static website (for example, `python -m http.server 8000` from the repository root).
@@ -61,3 +61,13 @@ Open the repository-root `index.html` in a modern browser, or serve the reposito
 - Explicit `domainId` values are validated against the legacy display name; mismatches are rejected instead of silently reassigned.
 - Newly created opportunities store both `domainId` and the legacy display name.
 - This is the first implementation slice of v1.3. Schema versioning, migration orchestration, business-logic separation, storage adapters, host integration, and full QA remain subsequent work.
+
+
+## v1.3 Schema & Migration (CP-02)
+- Introduces top-level `schemaVersion: 1`; all newly saved and normalized states use the current schema.
+- Legacy v1.2 browser data without `schemaVersion` is recognized and normalized to schema version 1, including permanent domain IDs and existing opportunity/history fields.
+- A recovery backup is created and verified before the migrated state replaces the existing browser-local record.
+- The migration verifies the stored result after writing. If backup or migration fails, the original legacy bytes are retained and the app enters Safe Mode rather than continuing with an uncertain state.
+- Unknown, future, and invalid schema versions are rejected safely; they are not silently downgraded.
+- The existing storage key is retained. No cloud storage, backend, external API, or paid service is introduced.
+- Regression coverage T59-T64 validates legacy normalization, current schema acceptance, unsupported versions, backup-before-write, and failure safety.
