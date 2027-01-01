@@ -52,3 +52,12 @@ Open the repository-root `index.html` in a modern browser, or serve the reposito
 - Not connected to the production AINUN CORE.
 - Browser-local data stays in the browser/device where it was entered.
 - No paid hosting or services are required by this prototype.
+
+
+## v1.3 Foundation: Stable Domain Identity (CP-01)
+- Adds permanent domain identifiers: `creative_content`, `digital_learning`, `business_intelligence`, and `creator_commerce`.
+- Keeps the existing human-readable `domain` field for compatibility with v1.2 data and the current UI.
+- Legacy opportunities are normalized to the matching permanent `domainId` when loaded or imported.
+- Explicit `domainId` values are validated against the legacy display name; mismatches are rejected instead of silently reassigned.
+- Newly created opportunities store both `domainId` and the legacy display name.
+- This is the first implementation slice of v1.3. Schema versioning, migration orchestration, business-logic separation, storage adapters, host integration, and full QA remain subsequent work.
