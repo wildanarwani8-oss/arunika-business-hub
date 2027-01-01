@@ -38,7 +38,7 @@ test("T02 EMPTY: storage kosong memakai seed",()=>{const a=app();assert.equal(a.
 test("T03 CORRUPT: JSON rusak masuk Safe Mode",()=>{const a=app("{bad");assert.equal(a.api.loadResult.mode,"CORRUPT");assert.equal(a.api.safeMode,true)});
 test("T04 struktur tidak valid ditolak",()=>{const a=app({opps:{},history:[]});assert.equal(a.api.loadResult.mode,"CORRUPT")});
 test("T05 backup aktif dibuat dan diverifikasi",()=>{const a=app(valid);assert.equal(a.api.createRecoveryBackup(),true);assert.equal(JSON.stringify(JSON.parse(a.api.getRaw(RECOVERY_KEY))),JSON.stringify(a.api.cleanState(valid)))});
-test("T06 data hasil validasi dapat disimpan sebagai pemulihan",()=>{const a=app(valid);a.api.state={opps:[],history:[]};assert.equal(a.api.save(),true);assert.deepEqual(JSON.parse(a.api.getRaw(KEY)),{opps:[],history:[]})});
+test("T06 data hasil validasi dapat disimpan sebagai pemulihan",()=>{const a=app(valid);a.api.state={opps:[],history:[]};assert.equal(a.api.save(),true);assert.deepEqual(JSON.parse(a.api.getRaw(KEY)),{schemaVersion:1,opps:[],history:[]})});
 test("T07 data import tidak valid ditolak validator",()=>{const a=app(valid);assert.throws(()=>a.api.cleanState({opps:[{...valid.opps[0],revenue:-1}],history:[]}))});
 test("T08 reset tetap menyisakan backup sebelum data diganti",()=>{const a=app(valid);a.api.createRecoveryBackup();a.api.state={opps:[],history:[]};assert.equal(a.api.save(),true);assert.equal(JSON.parse(a.api.getRaw(RECOVERY_KEY)).opps.length,1)});
 test("T09 kegagalan tulis tidak menyatakan sukses dan memulihkan state",()=>{const a=app(valid,{failSet:KEY});a.api.state={opps:[],history:[]};assert.equal(a.api.save(),false);assert.equal(a.api.state.opps.length,1)});
@@ -411,4 +411,50 @@ test("T58 all four legacy domain names map to the approved permanent IDs",()=>{
     source.opps[0].domain=domain;
     assert.equal(a.api.cleanState(source).opps[0].domainId,domainId);
   }
+});
+
+
+test("T59 legacy v1.2 data receives schemaVersion 1 during normalization",()=>{
+ const a=app(valid);
+ const normalized=a.api.cleanState(valid);
+ assert.equal(normalized.schemaVersion,1);
+ assert.equal(normalized.opps[0].domainId,"digital_learning");
+});
+test("T60 current schema version 1 is accepted without losing opportunity or history data",()=>{
+ const a=app(valid);
+ const current={schemaVersion:1,...JSON.parse(JSON.stringify(valid))};
+ const normalized=a.api.cleanState(current);
+ assert.equal(normalized.schemaVersion,1);
+ assert.equal(normalized.opps[0].id,"one");
+ assert.equal(normalized.history[0].text,"Riwayat");
+});
+test("T61 unknown, future, and invalid schema versions are rejected safely",()=>{
+ const a=app(valid);
+ for(const version of [0,2,-1,"1",null]){
+  const source={schemaVersion:version,...JSON.parse(JSON.stringify(valid))};
+  assert.throws(()=>a.api.cleanState(source),/Versi skema data tidak didukung/);
+ }
+});
+test("T62 legacy browser data is backed up before schema version is persisted",()=>{
+ const a=app(valid);
+ const stored=JSON.parse(a.api.getRaw(KEY));
+ const backup=JSON.parse(a.api.getRaw(RECOVERY_KEY));
+ assert.equal(stored.schemaVersion,1);
+ assert.equal(backup.schemaVersion,1);
+ assert.equal(stored.opps[0].id,"one");
+ assert.equal(backup.opps[0].id,"one");
+ assert.equal(stored.history[0].text,"Riwayat");
+});
+test("T63 failed migration backup leaves original legacy bytes unchanged and enters Safe Mode",()=>{
+ const legacy=JSON.stringify(valid);
+ const a=app(legacy,{failSet:RECOVERY_KEY});
+ assert.equal(a.api.safeMode,true);
+ assert.equal(a.api.getRaw(KEY),legacy);
+ assert.match(a.api.safeMode? "Migrasi skema gagal": "",/Migrasi skema gagal/);
+});
+test("T64 failed primary migration write preserves original legacy bytes and enters Safe Mode",()=>{
+ const legacy=JSON.stringify(valid);
+ const a=app(legacy,{failSet:KEY});
+ assert.equal(a.api.safeMode,true);
+ assert.equal(a.api.getRaw(KEY),legacy);
 });
